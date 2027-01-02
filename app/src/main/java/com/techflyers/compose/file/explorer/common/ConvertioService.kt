@@ -13,15 +13,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -259,23 +262,38 @@ object ConvertioService {
 /**
  * Dialog to input and save the Convertio API key.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ConvertioApiKeyDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
-    var apiKey by mutableStateOf(globalClass.preferencesManager.convertioApiKey)
+    var apiKey by remember { mutableStateOf(globalClass.preferencesManager.convertioApiKey) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Rounded.PictureAsPdf, contentDescription = null) },
-        title = { Text("Convertio API Key") },
+        shape = MaterialTheme.shapes.largeIncreased,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.PictureAsPdf,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = {
+            Text(
+                text = "Convertio API Key",
+                style = MaterialTheme.typography.headlineSmallEmphasized
+            )
+        },
         text = {
             Column {
                 Text(
                     "Enter your Convertio API key to convert documents to PDF. " +
                             "Get a free key at convertio.co/api",
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
@@ -283,6 +301,7 @@ fun ConvertioApiKeyDialog(
                     onValueChange = { apiKey = it },
                     label = { Text("API Key") },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -291,11 +310,15 @@ fun ConvertioApiKeyDialog(
         confirmButton = {
             Button(
                 onClick = { onConfirm(apiKey) },
-                enabled = apiKey.isNotBlank()
+                enabled = apiKey.isNotBlank(),
+                shapes = ButtonDefaults.shapes()
             ) { Text("Save") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes()
+            ) { Text("Cancel") }
         }
     )
 }
@@ -303,14 +326,28 @@ fun ConvertioApiKeyDialog(
 /**
  * Progress dialog shown during Convertio PDF conversion.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ConvertioProgressDialog(
     onCancel: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = { /* non-dismissable during conversion */ },
-        icon = { Icon(Icons.Rounded.PictureAsPdf, contentDescription = null) },
-        title = { Text("Converting to PDF") },
+        shape = MaterialTheme.shapes.largeIncreased,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.PictureAsPdf,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
+        title = {
+            Text(
+                text = "Converting to PDF",
+                style = MaterialTheme.typography.headlineSmallEmphasized
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -318,7 +355,8 @@ fun ConvertioProgressDialog(
             ) {
                 Text(
                     ConvertioService.conversionStatus,
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(16.dp))
                 if (ConvertioService.conversionProgress > 0) {
@@ -333,7 +371,10 @@ fun ConvertioProgressDialog(
         },
         confirmButton = {},
         dismissButton = {
-            OutlinedButton(onClick = onCancel) { Text("Cancel") }
+            FilledTonalButton(
+                onClick = onCancel,
+                shapes = ButtonDefaults.shapes()
+            ) { Text("Cancel") }
         }
     )
 }

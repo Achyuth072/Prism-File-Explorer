@@ -11,10 +11,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.*
@@ -24,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -34,6 +35,10 @@ import androidx.compose.ui.unit.sp
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
 import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.common.toFormattedSize
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveBackButton
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.LocalFileHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.StorageDevice
@@ -52,7 +57,6 @@ data class StorageCategoryItem(
     val title: String,
     val size: Long,
     val count: Int,
-    val color: Color,
     val icon: ImageVector,
     val onClick: (() -> Unit)? = null
 )
@@ -65,7 +69,7 @@ data class FolderSizeEntry(
     val itemCount: Int
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun StorageAnalysisScreen(tab: StorageAnalysisTab) {
     val context = LocalContext.current
@@ -147,24 +151,58 @@ fun StorageAnalysisScreen(tab: StorageAnalysisTab) {
             onSelectDevice = { selectedDeviceIndex = it }
         )
 
-        // Tab Selector: Categories vs Folder Breakdown
-        TabRow(
-            selectedTabIndex = selectedViewTab,
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.primary
+        // Connected ButtonGroup Selector: Categories vs Folder Breakdown
+        val toggleColors = ToggleButtonDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Tab(
-                selected = selectedViewTab == 0,
-                onClick = { selectedViewTab = 0 },
-                text = { Text(stringResource(R.string.storage_breakdown), fontWeight = FontWeight.SemiBold) },
-                icon = { Icon(Icons.Rounded.PieChart, contentDescription = null, modifier = Modifier.size(20.dp)) }
-            )
-            Tab(
-                selected = selectedViewTab == 1,
-                onClick = { selectedViewTab = 1 },
-                text = { Text(stringResource(R.string.folder_analysis), fontWeight = FontWeight.SemiBold) },
-                icon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(20.dp)) }
-            )
+            ToggleButton(
+                checked = selectedViewTab == 0,
+                onCheckedChange = { if (it) selectedViewTab = 0 },
+                shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                colors = toggleColors,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+            ) {
+                Icon(Icons.Rounded.PieChart, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.storage_breakdown),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            ToggleButton(
+                checked = selectedViewTab == 1,
+                onCheckedChange = { if (it) selectedViewTab = 1 },
+                shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                colors = toggleColors,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+            ) {
+                Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.folder_analysis),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
         if (selectedViewTab == 0) {
@@ -177,7 +215,7 @@ fun StorageAnalysisScreen(tab: StorageAnalysisTab) {
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(modifier = Modifier.size(48.dp))
+                        LoadingIndicator(modifier = Modifier.size(56.dp))
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             text = stringResource(R.string.calculating),
@@ -190,12 +228,14 @@ fun StorageAnalysisScreen(tab: StorageAnalysisTab) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                 ) {
-                    items(categories) { category ->
+                    itemsIndexed(categories) { index, category ->
                         CategoryCard(
                             category = category,
-                            totalUsed = activeDevice.usedSize
+                            totalUsed = activeDevice.usedSize,
+                            index = index,
+                            count = categories.size
                         )
                     }
                 }
@@ -229,7 +269,7 @@ fun StorageAnalysisScreen(tab: StorageAnalysisTab) {
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(modifier = Modifier.size(48.dp))
+                            LoadingIndicator(modifier = Modifier.size(56.dp))
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
                                 text = stringResource(R.string.calculating),
@@ -256,12 +296,14 @@ fun StorageAnalysisScreen(tab: StorageAnalysisTab) {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                     ) {
-                        items(folderEntries) { entry ->
+                        itemsIndexed(folderEntries) { index, entry ->
                             FolderSizeRow(
                                 entry = entry,
                                 maxEntrySize = maxEntrySize,
+                                index = index,
+                                count = folderEntries.size,
                                 onClick = {
                                     if (entry.isDirectory) {
                                         folderHistory = folderHistory + currentFolder
@@ -280,6 +322,7 @@ fun StorageAnalysisScreen(tab: StorageAnalysisTab) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StorageOverviewCard(
     device: StorageDevice,
@@ -295,9 +338,9 @@ private fun StorageOverviewCard(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(24.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             // Header: Device name & selector
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -314,7 +357,7 @@ private fun StorageOverviewCard(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = device.title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMediumEmphasized,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -326,18 +369,27 @@ private fun StorageOverviewCard(
                             Text(stringResource(R.string.storage_device))
                             Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
                         }
-                        DropdownMenu(
+                        DropdownMenuPopup(
                             expanded = expanded,
                             onDismissRequest = { expanded = false }
                         ) {
-                            devices.forEachIndexed { index, d ->
-                                DropdownMenuItem(
-                                    text = { Text(d.title) },
-                                    onClick = {
-                                        onSelectDevice(index)
-                                        expanded = false
-                                    }
-                                )
+                            DropdownMenuGroup(
+                                shapes = MenuDefaults.groupShape(0, 1)
+                            ) {
+                                devices.forEachIndexed { index, d ->
+                                    SelectableDropdownMenuItem(
+                                        selected = index == selectedDeviceIndex,
+                                        shapes = MenuDefaults.itemShape(index, devices.size),
+                                        text = { Text(d.title) },
+                                        leadingIcon = if (index == selectedDeviceIndex) {
+                                            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                                        } else null,
+                                        onClick = {
+                                            onSelectDevice(index)
+                                            expanded = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -359,13 +411,17 @@ private fun StorageOverviewCard(
                             device.usedSize.toFormattedSize(),
                             device.totalSize.toFormattedSize()
                         ),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontFeatureSettings = "tnum"
+                        ),
                         fontWeight = FontWeight.SemiBold
                     )
                 }
                 Text(
                     text = stringResource(R.string.free_storage, (device.totalSize - device.usedSize).coerceAtLeast(0L).toFormattedSize()),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = MaterialTheme.colorScheme.primary
                 )
             }
@@ -389,7 +445,7 @@ private fun StorageOverviewCard(
                                 modifier = Modifier
                                     .fillMaxHeight()
                                     .weight(weight)
-                                    .background(cat.color)
+                                    .background(harmonizedCategoryColor(cat.id))
                             )
                         }
                     }
@@ -429,41 +485,44 @@ private fun StorageOverviewCard(
 @Composable
 private fun CategoryCard(
     category: StorageCategoryItem,
-    totalUsed: Long
+    totalUsed: Long,
+    index: Int,
+    count: Int
 ) {
     val pct = if (totalUsed > 0L) {
         ((category.size.toDouble() / totalUsed.toDouble()) * 100).toInt()
     } else 0
+    val cardShape = segmentedCardShape(index, count)
 
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clipSegmented(cardShape)
             .clickable {
                 category.onClick?.invoke()
             },
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        shape = cardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Category Icon with colored background
+            // Category Icon with theme-harmonized tonal background
+            val catColor = harmonizedCategoryColor(category.id)
             Box(
                 modifier = Modifier
                     .size(42.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(category.color.copy(alpha = 0.15f)),
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(catColor.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = category.icon,
                     contentDescription = null,
-                    tint = category.color,
+                    tint = catColor,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -478,14 +537,18 @@ private fun CategoryCard(
                 )
                 Text(
                     text = "${category.count} files • $pct%",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             Text(
                 text = category.size.toFormattedSize(),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFeatureSettings = "tnum"
+                ),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -503,6 +566,7 @@ private fun CategoryCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FolderNavigationBar(
     currentFolder: File,
@@ -515,12 +579,14 @@ private fun FolderNavigationBar(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (canGoBack) {
-            IconButton(onClick = onGoBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-            }
+            ExpressiveBackButton(
+                onClick = onGoBack,
+                contentDescription = "Back"
+            )
         } else {
             Icon(
                 imageVector = Icons.Rounded.Folder,
@@ -532,14 +598,17 @@ private fun FolderNavigationBar(
 
         Text(
             text = if (currentFolder == rootFolder) "Root: ${currentFolder.name.ifEmpty { "Storage" }}" else currentFolder.name,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMediumEmphasized,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
 
-        IconButton(onClick = onOpenInFiles) {
+        FilledTonalIconButton(
+            onClick = onOpenInFiles,
+            shapes = IconButtonDefaults.shapes()
+        ) {
             Icon(
                 imageVector = Icons.Rounded.OpenInNew,
                 contentDescription = stringResource(R.string.explore_in_files),
@@ -553,20 +622,22 @@ private fun FolderNavigationBar(
 private fun FolderSizeRow(
     entry: FolderSizeEntry,
     maxEntrySize: Long,
+    index: Int,
+    count: Int,
     onClick: () -> Unit
 ) {
     val relativeFraction = (entry.size.toFloat() / maxEntrySize.toFloat()).coerceIn(0f, 1f)
+    val rowShape = segmentedCardShape(index, count)
 
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clipSegmented(rowShape)
             .clickable { onClick() },
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        shape = rowShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
@@ -588,7 +659,9 @@ private fun FolderSizeRow(
                 )
                 Text(
                     text = entry.size.toFormattedSize(),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -600,13 +673,34 @@ private fun FolderSizeRow(
                 progress = { relativeFraction },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp)),
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp)),
                 color = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
             )
         }
     }
+}
+
+/**
+ * Resolves a theme-harmonized tonal color for a storage category: softer ~80-tone pastels on dark
+ * surfaces and deeper ~35-tone hues on light surfaces, subtly harmonized toward [MaterialTheme.colorScheme.primary].
+ */
+@Composable
+private fun harmonizedCategoryColor(categoryId: String): Color {
+    val scheme = MaterialTheme.colorScheme
+    val isDark = scheme.surface.luminance() < 0.5f
+    val base = when (categoryId) {
+        "images" -> if (isDark) Color(0xFF9AD89B) else Color(0xFF2E6B32)
+        "videos" -> if (isDark) Color(0xFFFFB978) else Color(0xFF934E00)
+        "audio" -> if (isDark) Color(0xFFFFB0C8) else Color(0xFF9A2F58)
+        "documents" -> if (isDark) Color(0xFF9FC9FF) else Color(0xFF1A5DA8)
+        "apks" -> if (isDark) Color(0xFF7FD6DF) else Color(0xFF006874)
+        "archives" -> if (isDark) Color(0xFFD8B8FF) else Color(0xFF6B3AA3)
+        "other" -> if (isDark) Color(0xFFE7CA74) else Color(0xFF785A00)
+        else -> if (isDark) Color(0xFFB4C5CE) else Color(0xFF455A64)
+    }
+    return lerp(base, scheme.primary, 0.12f)
 }
 
 /**
@@ -698,7 +792,6 @@ private fun calculateStorageCategories(
             title = context.getString(R.string.images),
             size = imagesSize,
             count = imagesCount,
-            color = Color(0xFF4CAF50), // Green
             icon = Icons.Rounded.Image,
             onClick = { manager.addTabAndSelect(FilesTab(VirtualFileHolder(VirtualFileHolder.IMAGE))) }
         ),
@@ -707,7 +800,6 @@ private fun calculateStorageCategories(
             title = context.getString(R.string.videos),
             size = videosSize,
             count = videosCount,
-            color = Color(0xFFFF9800), // Orange
             icon = Icons.Rounded.VideoFile,
             onClick = { manager.addTabAndSelect(FilesTab(VirtualFileHolder(VirtualFileHolder.VIDEO))) }
         ),
@@ -716,7 +808,6 @@ private fun calculateStorageCategories(
             title = context.getString(R.string.audios),
             size = audioSize,
             count = audioCount,
-            color = Color(0xFFE91E63), // Pink
             icon = Icons.Rounded.AudioFile,
             onClick = { manager.addTabAndSelect(FilesTab(VirtualFileHolder(VirtualFileHolder.AUDIO))) }
         ),
@@ -725,7 +816,6 @@ private fun calculateStorageCategories(
             title = context.getString(R.string.documents),
             size = docsSize,
             count = docsCount,
-            color = Color(0xFF2196F3), // Blue
             icon = Icons.Rounded.Description,
             onClick = { manager.addTabAndSelect(FilesTab(VirtualFileHolder(VirtualFileHolder.DOCUMENT))) }
         ),
@@ -734,7 +824,6 @@ private fun calculateStorageCategories(
             title = context.getString(R.string.apks_and_apps),
             size = apksSize,
             count = apksCount,
-            color = Color(0xFF00BCD4), // Cyan
             icon = Icons.Rounded.Android,
             onClick = null
         ),
@@ -743,7 +832,6 @@ private fun calculateStorageCategories(
             title = context.getString(R.string.archives),
             size = archivesSize,
             count = archivesCount,
-            color = Color(0xFF9C27B0), // Purple
             icon = Icons.Rounded.Archive,
             onClick = { manager.addTabAndSelect(FilesTab(VirtualFileHolder(VirtualFileHolder.ARCHIVE))) }
         ),
@@ -752,7 +840,6 @@ private fun calculateStorageCategories(
             title = context.getString(R.string.other_files),
             size = otherSize,
             count = otherCount,
-            color = Color(0xFFFFC107), // Amber
             icon = Icons.Rounded.FolderZip,
             onClick = null
         ),
@@ -761,7 +848,6 @@ private fun calculateStorageCategories(
             title = context.getString(R.string.system_and_apps),
             size = systemSize,
             count = 1,
-            color = Color(0xFF78909C), // Blue Grey
             icon = Icons.Rounded.Dns,
             onClick = null
         )

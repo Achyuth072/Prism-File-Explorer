@@ -300,7 +300,7 @@ fun PinKeypad(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VaultExplorerScreen(tab: VaultTab) {
     val context = LocalContext.current
@@ -469,7 +469,7 @@ fun VaultExplorerScreen(tab: VaultTab) {
                         .background(Color.Black.copy(alpha = 0.35f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    ContainedLoadingIndicator()
                 }
             }
         }

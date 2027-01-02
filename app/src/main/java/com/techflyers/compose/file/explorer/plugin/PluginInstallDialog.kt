@@ -17,9 +17,11 @@ import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +48,7 @@ import com.techflyers.prism.plugin.api.PrismPlugin
  * Store-compliant companion plugin dialog replacing runtime native-binary downloads on
  * Google Play (and F-Droid / GitHub once companion plugins ship in Phases 4–5).
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PluginInstallDialog(
     plugin: PrismPlugin,
@@ -75,6 +78,8 @@ fun PluginInstallDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.largeIncreased,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         icon = {
             Icon(
                 imageVector = when (state) {
@@ -95,8 +100,7 @@ fun PluginInstallDialog(
         title = {
             Text(
                 text = plugin.displayName,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.headlineSmallEmphasized
             )
         },
         text = {
@@ -106,8 +110,8 @@ fun PluginInstallDialog(
             ) {
                 if (!contextBannerTitle.isNullOrBlank()) {
                     Surface(
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
-                        shape = RoundedCornerShape(12.dp)
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = MaterialTheme.shapes.medium
                     ) {
                         Column(
                             modifier = Modifier
@@ -117,8 +121,7 @@ fun PluginInstallDialog(
                         ) {
                             Text(
                                 text = contextBannerTitle,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.labelLargeEmphasized,
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
                             if (!contextBannerMessage.isNullOrBlank()) {
@@ -141,8 +144,8 @@ fun PluginInstallDialog(
                 when (val current = state) {
                     HostPluginRegistry.PluginInstallState.NotInstalled -> {
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            shape = RoundedCornerShape(10.dp)
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = MaterialTheme.shapes.medium
                         ) {
                             Column(
                                 modifier = Modifier
@@ -152,8 +155,8 @@ fun PluginInstallDialog(
                             ) {
                                 Text(
                                     text = "Installed separately from ${distribution.storeDisplayName}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = "Package: $targetPackage",
@@ -167,8 +170,8 @@ fun PluginInstallDialog(
 
                     is HostPluginRegistry.PluginInstallState.InstalledTrusted -> {
                         Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                            shape = RoundedCornerShape(10.dp)
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = MaterialTheme.shapes.medium
                         ) {
                             Column(
                                 modifier = Modifier
@@ -179,8 +182,7 @@ fun PluginInstallDialog(
                                 val badge = if (current.viaUserConsent) "Trusted by you" else "Verified signature"
                                 Text(
                                     text = "Installed v${current.versionName} • $badge",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Text(
@@ -195,8 +197,8 @@ fun PluginInstallDialog(
 
                     is HostPluginRegistry.PluginInstallState.NeedsUserConsent -> {
                         Surface(
-                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
-                            shape = RoundedCornerShape(10.dp)
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            shape = MaterialTheme.shapes.medium
                         ) {
                             Column(
                                 modifier = Modifier
@@ -206,8 +208,7 @@ fun PluginInstallDialog(
                             ) {
                                 Text(
                                     text = "Unrecognized signing certificate (v${current.versionName})",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
                                     color = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
                                 Text(
@@ -228,7 +229,7 @@ fun PluginInstallDialog(
                     is HostPluginRegistry.PluginInstallState.Untrusted -> {
                         Surface(
                             color = MaterialTheme.colorScheme.errorContainer,
-                            shape = RoundedCornerShape(10.dp)
+                            shape = MaterialTheme.shapes.medium
                         ) {
                             Column(
                                 modifier = Modifier
@@ -238,8 +239,7 @@ fun PluginInstallDialog(
                             ) {
                                 Text(
                                     text = "Signature verification failed",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )
                                 Text(
@@ -261,8 +261,9 @@ fun PluginInstallDialog(
                 }
 
                 if (secondaryFallbackLabel != null && onSecondaryFallback != null) {
-                    OutlinedButton(
+                    FilledTonalButton(
                         onClick = onSecondaryFallback,
+                        shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(secondaryFallbackLabel)
@@ -273,7 +274,10 @@ fun PluginInstallDialog(
         confirmButton = {
             when (val current = state) {
                 HostPluginRegistry.PluginInstallState.NotInstalled -> {
-                    Button(onClick = { HostPluginRegistry.openStorePage(context, plugin) }) {
+                    Button(
+                        onClick = { HostPluginRegistry.openStorePage(context, plugin) },
+                        shapes = ButtonDefaults.shapes()
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                             contentDescription = null,
@@ -294,23 +298,34 @@ fun PluginInstallDialog(
                             )
                             state = HostPluginRegistry.inspect(context, plugin)
                             onPluginReady?.invoke()
-                        }
+                        },
+                        shapes = ButtonDefaults.shapes()
                     ) {
                         Text("Trust & Continue")
                     }
                 }
 
                 is HostPluginRegistry.PluginInstallState.InstalledTrusted -> {
-                    Button(onClick = {
-                        onPluginReady?.invoke()
-                        onDismiss()
-                    }) {
+                    Button(
+                        onClick = {
+                            onPluginReady?.invoke()
+                            onDismiss()
+                        },
+                        shapes = ButtonDefaults.shapes()
+                    ) {
                         Text("Continue")
                     }
                 }
 
                 is HostPluginRegistry.PluginInstallState.Untrusted -> {
-                    Button(onClick = { HostPluginRegistry.openUninstallOrDetails(context, current.packageName) }) {
+                    Button(
+                        onClick = { HostPluginRegistry.openUninstallOrDetails(context, current.packageName) },
+                        shapes = ButtonDefaults.shapes(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        )
+                    ) {
                         Text("Uninstall")
                     }
                 }
@@ -321,20 +336,29 @@ fun PluginInstallDialog(
                 val installed = state
                 if (installed is HostPluginRegistry.PluginInstallState.InstalledTrusted) {
                     if (installed.viaUserConsent) {
-                        TextButton(onClick = {
-                            HostPluginRegistry.revokeApproval(context, installed.packageName)
-                            state = HostPluginRegistry.inspect(context, plugin)
-                        }) {
+                        TextButton(
+                            onClick = {
+                                HostPluginRegistry.revokeApproval(context, installed.packageName)
+                                state = HostPluginRegistry.inspect(context, plugin)
+                            },
+                            shapes = ButtonDefaults.shapes()
+                        ) {
                             Text("Revoke Trust")
                         }
                     }
-                    TextButton(onClick = {
-                        HostPluginRegistry.openUninstallOrDetails(context, installed.packageName)
-                    }) {
+                    TextButton(
+                        onClick = {
+                            HostPluginRegistry.openUninstallOrDetails(context, installed.packageName)
+                        },
+                        shapes = ButtonDefaults.shapes()
+                    ) {
                         Text("Uninstall")
                     }
                 }
-                TextButton(onClick = onDismiss) {
+                TextButton(
+                    onClick = onDismiss,
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text("Close")
                 }
             }

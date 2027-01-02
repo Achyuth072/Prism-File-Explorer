@@ -16,26 +16,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -62,7 +67,10 @@ import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.common.LogHolder
 import com.techflyers.compose.file.explorer.common.copyToClipboard
 import com.techflyers.compose.file.explorer.common.emptyString
-import com.techflyers.compose.file.explorer.common.ui.Space
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveBackButton
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -82,7 +90,7 @@ data class CombinedLog(
     val type: LogType
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LogsScreen(
     onBackClick: () -> Unit
@@ -154,14 +162,16 @@ fun LogsScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.title_activity_logs),
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
                         fontWeight = FontWeight.Bold
                     )
                 },
                 actions = {
-                    IconButton(
+                    FilledTonalIconButton(
                         onClick = { showClearDialog = true },
-                        enabled = combinedLogs.isNotEmpty()
+                        enabled = combinedLogs.isNotEmpty(),
+                        shapes = IconButtonDefaults.shapes(),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors()
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Delete,
@@ -174,14 +184,10 @@ fun LogsScreen(
                     titleContentColor = MaterialTheme.colorScheme.onSurface
                 ),
                 navigationIcon = {
-                    IconButton(
-                        onClick = onBackClick
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = null
-                        )
-                    }
+                    ExpressiveBackButton(
+                        onClick = onBackClick,
+                        modifier = Modifier.padding(start = 4.dp, end = 4.dp)
+                    )
                 }
             )
         }
@@ -207,9 +213,15 @@ fun LogsScreen(
                     FilterChip(
                         onClick = { selectedLogType = logType },
                         label = {
-                            Text("${logType.displayName} ($count)")
+                            Text(
+                                text = "${logType.displayName} ($count)",
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontFeatureSettings = "tnum"
+                                )
+                            )
                         },
                         selected = selectedLogType == logType,
+                        shape = CircleShape,
                         leadingIcon = {
                             Icon(
                                 imageVector = logType.icon,
@@ -223,7 +235,7 @@ fun LogsScreen(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = logType.color.copy(alpha = 0.12f),
+                            selectedContainerColor = logType.color.copy(alpha = 0.16f),
                             selectedLabelColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
@@ -238,15 +250,18 @@ fun LogsScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                     ) {
-                        items(
+                        itemsIndexed(
                             items = filteredLogs,
-                            key = { it.logHolder.id }
-                        ) { combinedLog ->
-                            Column(
+                            key = { _, it -> it.logHolder.id }
+                        ) { index, combinedLog ->
+                            LogItem(
+                                combinedLog = combinedLog,
+                                index = index,
+                                count = filteredLogs.size,
                                 modifier = Modifier
-                                    .fillMaxWidth()
+                                    .animateItem()
                                     .combinedClickable(
                                         onClick = { },
                                         onLongClick = {
@@ -254,15 +269,7 @@ fun LogsScreen(
                                             globalClass.showMsg(R.string.copied_to_clipboard)
                                         }
                                     )
-                            ) {
-                                LogItem(
-                                    combinedLog = combinedLog,
-                                    modifier = Modifier
-                                        .animateItem()
-                                )
-                                Space(8.dp)
-                                HorizontalDivider()
-                            }
+                            )
                         }
                     }
                 }
@@ -272,22 +279,22 @@ fun LogsScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)),
+                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Card(
                             modifier = Modifier.padding(32.dp),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                            )
                         ) {
                             Row(
-                                modifier = Modifier.padding(24.dp),
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
                                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(24.dp),
-                                    strokeWidth = 3.dp
-                                )
+                                LoadingIndicator(modifier = Modifier.size(32.dp))
                                 Text(
                                     text = stringResource(R.string.clearing_logs),
                                     style = MaterialTheme.typography.bodyMedium
@@ -304,22 +311,39 @@ fun LogsScreen(
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
             title = { Text(stringResource(R.string.clear_logs)) },
             text = {
                 Text(stringResource(R.string.clear_all_logs_warning))
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         scope.launch { clearSelectedLogs() }
                         showClearDialog = false
-                    }
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
                 ) {
                     Text(stringResource(R.string.clear))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) {
+                TextButton(
+                    onClick = { showClearDialog = false },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.cancel))
                 }
             }
@@ -330,26 +354,31 @@ fun LogsScreen(
 @Composable
 private fun LogItem(
     combinedLog: CombinedLog,
+    index: Int,
+    count: Int,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    val shape = segmentedCardShape(index, count)
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clipSegmented(shape),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
         ) {
             // Log type indicator
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(combinedLog.type.color.copy(alpha = 0.12f)),
+                    .clip(CircleShape)
+                    .background(combinedLog.type.color.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -374,11 +403,13 @@ private fun LogItem(
                         text = combinedLog.type.displayName,
                         style = MaterialTheme.typography.labelMedium,
                         color = combinedLog.type.color,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = combinedLog.logHolder.timestamp,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFeatureSettings = "tnum"
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -395,6 +426,7 @@ private fun LogItem(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EmptyLogsState(
     selectedLogType: LogType,
@@ -407,12 +439,20 @@ private fun EmptyLogsState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(
-            imageVector = selectedLogType.icon,
-            contentDescription = null,
-            modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-        )
+        Box(
+            modifier = Modifier
+                .size(88.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = selectedLogType.icon,
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -423,8 +463,8 @@ private fun EmptyLogsState(
                 LogType.WARNING -> stringResource(R.string.no_warnings_logged)
                 LogType.INFO -> stringResource(R.string.no_info_logs_available)
             },
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.titleMediumEmphasized,
+            color = MaterialTheme.colorScheme.onSurface
         )
 
         Text(

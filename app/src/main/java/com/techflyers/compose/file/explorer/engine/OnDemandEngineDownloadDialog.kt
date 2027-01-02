@@ -16,10 +16,12 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,6 +39,7 @@ import kotlin.math.roundToInt
  * Reusable on-demand download & installation dialog following Prism's LibreOffice / Tectonic
  * engine UX for optional native engines (LibVLC, ImageMagick, Tectonic).
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OnDemandEngineDownloadDialog(
     state: OnDemandEngineState,
@@ -57,6 +60,8 @@ fun OnDemandEngineDownloadDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isBusy) onDismiss() else onCancelDownload() },
+        shape = MaterialTheme.shapes.largeIncreased,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         icon = {
             Icon(
                 imageVector = if (state is OnDemandEngineState.Failed || state is OnDemandEngineState.Unsupported) {
@@ -76,8 +81,7 @@ fun OnDemandEngineDownloadDialog(
         title = {
             Text(
                 text = engineTitle,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.headlineSmallEmphasized
             )
         },
         text = {
@@ -87,8 +91,8 @@ fun OnDemandEngineDownloadDialog(
             ) {
                 if (!contextBannerTitle.isNullOrBlank()) {
                     Surface(
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
-                        shape = RoundedCornerShape(12.dp)
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = MaterialTheme.shapes.medium
                     ) {
                         Column(
                             modifier = Modifier
@@ -98,8 +102,7 @@ fun OnDemandEngineDownloadDialog(
                         ) {
                             Text(
                                 text = contextBannerTitle,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.labelLargeEmphasized,
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
                             if (!contextBannerMessage.isNullOrBlank()) {
@@ -123,7 +126,7 @@ fun OnDemandEngineDownloadDialog(
                     is OnDemandEngineState.Unsupported -> {
                         Surface(
                             color = MaterialTheme.colorScheme.errorContainer,
-                            shape = RoundedCornerShape(10.dp)
+                            shape = MaterialTheme.shapes.medium
                         ) {
                             Text(
                                 text = "${state.reason} (ABI: ${state.abi})",
@@ -136,8 +139,8 @@ fun OnDemandEngineDownloadDialog(
 
                     is OnDemandEngineState.NotInstalled -> {
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                            shape = RoundedCornerShape(10.dp)
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = MaterialTheme.shapes.medium
                         ) {
                             Row(
                                 modifier = Modifier
@@ -153,8 +156,9 @@ fun OnDemandEngineDownloadDialog(
                                 )
                                 Text(
                                     text = formatBytesCompact(estimatedDownloadBytes),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.labelLargeEmphasized.copy(
+                                        fontFeatureSettings = "tnum"
+                                    ),
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -162,66 +166,90 @@ fun OnDemandEngineDownloadDialog(
                     }
 
                     is OnDemandEngineState.Downloading -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val pctText = state.progress?.let { "${(it * 100f).roundToInt()}%" } ?: "…"
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = state.statusLabel ?: "Downloading binaries…",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = pctText,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            if (state.progress != null) {
-                                LinearProgressIndicator(
-                                    progress = { state.progress.coerceIn(0f, 1f) },
+                                val pctText = state.progress?.let { "${(it * 100f).roundToInt()}%" } ?: "…"
+                                Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    strokeCap = StrokeCap.Round
-                                )
-                            } else {
-                                LinearProgressIndicator(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    strokeCap = StrokeCap.Round
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = state.statusLabel ?: "Downloading binaries…",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = pctText,
+                                        style = MaterialTheme.typography.labelMediumEmphasized.copy(
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                if (state.progress != null) {
+                                    LinearProgressIndicator(
+                                        progress = { state.progress.coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        strokeCap = StrokeCap.Round
+                                    )
+                                } else {
+                                    LinearProgressIndicator(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        strokeCap = StrokeCap.Round
+                                    )
+                                }
+                                val totalLabel = if (state.totalBytes > 0L) {
+                                    "${formatBytesCompact(state.bytesDownloaded)} / ${formatBytesCompact(state.totalBytes)}"
+                                } else {
+                                    formatBytesCompact(state.bytesDownloaded)
+                                }
+                                Text(
+                                    text = totalLabel,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            val totalLabel = if (state.totalBytes > 0L) {
-                                "${formatBytesCompact(state.bytesDownloaded)} / ${formatBytesCompact(state.totalBytes)}"
-                            } else {
-                                formatBytesCompact(state.bytesDownloaded)
-                            }
-                            Text(
-                                text = totalLabel,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     }
 
                     is OnDemandEngineState.Installing -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = state.statusLabel ?: "Verifying & installing native libraries…",
-                                style = MaterialTheme.typography.labelMedium
-                            )
-                            LinearProgressIndicator(
-                                modifier = Modifier.fillMaxWidth(),
-                                strokeCap = StrokeCap.Round
-                            )
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = state.statusLabel ?: "Verifying & installing native libraries…",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    strokeCap = StrokeCap.Round
+                                )
+                            }
                         }
                     }
 
                     is OnDemandEngineState.Failed -> {
                         Surface(
-                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f),
-                            shape = RoundedCornerShape(10.dp)
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            shape = MaterialTheme.shapes.medium
                         ) {
                             Column(
                                 modifier = Modifier
@@ -231,9 +259,8 @@ fun OnDemandEngineDownloadDialog(
                             ) {
                                 Text(
                                     text = state.title,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                    fontWeight = FontWeight.SemiBold
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
                                 )
                                 Text(
                                     text = state.message,
@@ -245,18 +272,27 @@ fun OnDemandEngineDownloadDialog(
                     }
 
                     is OnDemandEngineState.Installed -> {
-                        Text(
-                            text = "Installed v${state.version} (${state.abi}, ${formatBytesCompact(state.sizeBytes)}).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Text(
+                                text = "Installed v${state.version} (${state.abi}, ${formatBytesCompact(state.sizeBytes)}).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp)
+                            )
+                        }
                     }
                 }
 
                 AnimatedVisibility(visible = secondaryFallbackLabel != null && onSecondaryFallback != null && !isBusy) {
                     if (secondaryFallbackLabel != null && onSecondaryFallback != null) {
-                        OutlinedButton(
+                        FilledTonalButton(
                             onClick = onSecondaryFallback,
+                            shapes = ButtonDefaults.shapes(),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(secondaryFallbackLabel)
@@ -268,7 +304,10 @@ fun OnDemandEngineDownloadDialog(
         confirmButton = {
             when (state) {
                 is OnDemandEngineState.NotInstalled -> {
-                    Button(onClick = onInstall) {
+                    Button(
+                        onClick = onInstall,
+                        shapes = ButtonDefaults.shapes()
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.CloudDownload,
                             contentDescription = null,
@@ -281,14 +320,20 @@ fun OnDemandEngineDownloadDialog(
 
                 is OnDemandEngineState.Failed -> {
                     if (state.retryable) {
-                        Button(onClick = onInstall) {
+                        Button(
+                            onClick = onInstall,
+                            shapes = ButtonDefaults.shapes()
+                        ) {
                             Text("Retry")
                         }
                     }
                 }
 
                 is OnDemandEngineState.Installed -> {
-                    Button(onClick = onDismiss) {
+                    Button(
+                        onClick = onDismiss,
+                        shapes = ButtonDefaults.shapes()
+                    ) {
                         Text("Continue")
                     }
                 }
@@ -299,14 +344,18 @@ fun OnDemandEngineDownloadDialog(
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (state is OnDemandEngineState.Failed) {
-                    TextButton(onClick = onResetEngine) {
+                    TextButton(
+                        onClick = onResetEngine,
+                        shapes = ButtonDefaults.shapes()
+                    ) {
                         Text("Reset")
                     }
                 }
                 TextButton(
                     onClick = {
                         if (isBusy) onCancelDownload() else onDismiss()
-                    }
+                    },
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text(if (isBusy) "Cancel" else "Close")
                 }

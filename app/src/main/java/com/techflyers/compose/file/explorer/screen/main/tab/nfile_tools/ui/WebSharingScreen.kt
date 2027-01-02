@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +34,7 @@ import androidx.core.content.ContextCompat
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
+import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.common.toFormattedSize
 import com.techflyers.compose.file.explorer.screen.main.tab.files.service.WebSharingForegroundService
 import com.techflyers.compose.file.explorer.screen.main.tab.files.service.WebSharingServer
@@ -51,6 +53,7 @@ private data class SharedFolderMediaSummary(
     val totalBytes: Long = 0L
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WebSharingTabContentView(tab: WebSharingTab) {
     val context = LocalContext.current
@@ -201,8 +204,14 @@ fun WebSharingTabContentView(tab: WebSharingTab) {
                         }
                     }
                     Column(modifier = Modifier.weight(1f)) {
+                        val internalStorageLabel = stringResource(R.string.internal_storage)
+                        val sharedFolderLabel = if (sharedPath == storageRoot || sharedPath == "/storage/emulated/0") {
+                            internalStorageLabel
+                        } else {
+                            File(sharedPath).name.ifEmpty { internalStorageLabel }
+                        }
                         Text(
-                            text = File(sharedPath).name.ifEmpty { "Storage Root" },
+                            text = sharedFolderLabel,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -457,7 +466,7 @@ fun WebSharingTabContentView(tab: WebSharingTab) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(46.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    shapes = ButtonDefaults.shapes(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (isLocalRunning) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.primary
@@ -593,7 +602,7 @@ fun WebSharingTabContentView(tab: WebSharingTab) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            LoadingIndicator(modifier = Modifier.size(18.dp))
                             Text(
                                 text = internetUrl.ifBlank { "Connecting secure tunnel..." },
                                 style = MaterialTheme.typography.bodySmall,
@@ -603,39 +612,24 @@ fun WebSharingTabContentView(tab: WebSharingTab) {
                     }
                 }
 
-                // Offline key toggle
+                // Public tunnel always requires an access key
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { applyOfflineKeySetting(!prefs.disableKeyForOfflineWebSharing) }
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 12.dp)
-                    ) {
-                        Text(
-                            text = "Disable key for offline web sharing",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = if (prefs.disableKeyForOfflineWebSharing) {
-                                "Local Wi-Fi link works without an access key"
-                            } else {
-                                "Require an access key (?k=…) on Local Wi-Fi too"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = prefs.disableKeyForOfflineWebSharing,
-                        onCheckedChange = applyOfflineKeySetting
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Public tunnel links always require an access key (?k=…)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -675,7 +669,7 @@ fun WebSharingTabContentView(tab: WebSharingTab) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(46.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    shapes = ButtonDefaults.shapes(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (isInternetRunning) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.secondary

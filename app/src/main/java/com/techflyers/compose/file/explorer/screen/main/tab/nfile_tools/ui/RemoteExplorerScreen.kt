@@ -6,10 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,6 +24,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.techflyers.compose.file.explorer.coil.remote.RemoteFileFetcher
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveBackButton
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.files.coil.buildThumbnailImageRequest
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.LocalFileHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.RemoteFileHolder
@@ -34,7 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RemoteExplorerScreen(tab: RemoteExplorerTab) {
     val context = LocalContext.current
@@ -115,23 +119,22 @@ fun RemoteExplorerScreen(tab: RemoteExplorerTab) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val parent = RemotePaths.parent(currentPath)
                 val canGoBack = parent != null && !RemotePaths.isRootOf(currentPath, conn.rootPath) && currentPath != "/"
                 if (canGoBack) {
-                    IconButton(onClick = {
-                        currentPath = parent ?: "/"
-                    }) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                    }
+                    ExpressiveBackButton(
+                        onClick = { currentPath = parent ?: "/" },
+                        contentDescription = "Back"
+                    )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = conn.name,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMediumEmphasized,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
@@ -142,30 +145,32 @@ fun RemoteExplorerScreen(tab: RemoteExplorerTab) {
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                IconButton(
+                FilledTonalIconButton(
                     onClick = {
                         com.techflyers.compose.file.explorer.App.Companion.globalClass.mainActivityManager.openToolInNewTab(
                             com.techflyers.compose.file.explorer.screen.main.tab.nfile_tools.NetworkConnectionWizardTab(
                                 editingConnection = conn
                             )
                         )
-                    }
+                    },
+                    shapes = IconButtonDefaults.shapes()
                 ) {
                     Icon(Icons.Rounded.Edit, contentDescription = "Edit Connection Settings")
                 }
-                IconButton(onClick = { reloadTrigger++ }) {
+                FilledTonalIconButton(
+                    onClick = { reloadTrigger++ },
+                    shapes = IconButtonDefaults.shapes()
+                ) {
                     Icon(Icons.Rounded.Refresh, contentDescription = "Refresh")
                 }
             }
-
-            HorizontalDivider()
 
             if (isLoading) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    LoadingIndicator()
                 }
             } else if (errorMessage != null) {
                 Box(
@@ -175,12 +180,20 @@ fun RemoteExplorerScreen(tab: RemoteExplorerTab) {
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Rounded.ErrorOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(56.dp)
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.size(64.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = errorMessage ?: "Connection error",
@@ -189,7 +202,10 @@ fun RemoteExplorerScreen(tab: RemoteExplorerTab) {
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button(onClick = { reloadTrigger++ }) {
+                            Button(
+                                onClick = { reloadTrigger++ },
+                                shapes = ButtonDefaults.shapes()
+                            ) {
                                 Text("Retry")
                             }
                             OutlinedButton(
@@ -199,7 +215,8 @@ fun RemoteExplorerScreen(tab: RemoteExplorerTab) {
                                             editingConnection = conn
                                         )
                                     )
-                                }
+                                },
+                                shapes = ButtonDefaults.shapes()
                             ) {
                                 Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
@@ -214,12 +231,20 @@ fun RemoteExplorerScreen(tab: RemoteExplorerTab) {
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Rounded.CloudQueue,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier.size(72.dp)
-                        )
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CloudQueue,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(36.dp)
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = "No files found",
@@ -229,11 +254,17 @@ fun RemoteExplorerScreen(tab: RemoteExplorerTab) {
                     }
                 }
             } else {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(fileItems) { item ->
-                        Row(
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
+                ) {
+                    itemsIndexed(fileItems) { index, item ->
+                        val rowShape = segmentedCardShape(index, fileItems.size)
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clipSegmented(rowShape)
                                 .clickable {
                                     if (item.isDirectory) {
                                         currentPath = item.path
@@ -262,110 +293,118 @@ fun RemoteExplorerScreen(tab: RemoteExplorerTab) {
                                             }
                                         }
                                     }
-                                }
-                                .padding(vertical = 12.dp, horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                },
+                            shape = rowShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow
                         ) {
-                            val remoteHolder = remember(conn, item.path, item.size, item.modified) {
-                                RemoteFileHolder(connection = conn, remotePath = item.path, item = item)
-                            }
-                            var useCoil by remember(remoteHolder.uniquePath, remoteHolder.size, conn.effectiveShowThumbnails) {
-                                mutableStateOf(!item.isDirectory && RemoteFileFetcher.supports(remoteHolder))
-                            }
-                            if (useCoil) {
-                                AsyncImage(
-                                    model = buildThumbnailImageRequest(context, remoteHolder, 192),
-                                    contentDescription = null,
-                                    filterQuality = FilterQuality.Low,
-                                    contentScale = ContentScale.Crop,
-                                    onError = { useCoil = false },
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = if (item.isDirectory) Icons.Rounded.Folder else Icons.Rounded.InsertDriveFile,
-                                    contentDescription = null,
-                                    tint = if (item.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                    modifier = Modifier.size(36.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (!item.isDirectory) {
-                                    Text(
-                                        text = item.formattedSize,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 12.dp, horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val remoteHolder = remember(conn, item.path, item.size, item.modified) {
+                                    RemoteFileHolder(connection = conn, remotePath = item.path, item = item)
+                                }
+                                var useCoil by remember(remoteHolder.uniquePath, remoteHolder.size, conn.effectiveShowThumbnails) {
+                                    mutableStateOf(!item.isDirectory && RemoteFileFetcher.supports(remoteHolder))
+                                }
+                                if (useCoil) {
+                                    AsyncImage(
+                                        model = buildThumbnailImageRequest(context, remoteHolder, 192),
+                                        contentDescription = null,
+                                        filterQuality = FilterQuality.Low,
+                                        contentScale = ContentScale.Crop,
+                                        onError = { useCoil = false },
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = if (item.isDirectory) Icons.Rounded.Folder else Icons.Rounded.InsertDriveFile,
+                                        contentDescription = null,
+                                        tint = if (item.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                        modifier = Modifier.size(36.dp)
                                     )
                                 }
-                            }
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (!item.isDirectory) {
+                                        Text(
+                                            text = item.formattedSize,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
 
-                            // Download action
-                            if (!item.isDirectory) {
+                                // Download action
+                                if (!item.isDirectory) {
+                                    IconButton(onClick = {
+                                        isBusy = true
+                                        progressText = "Saving to Downloads..."
+                                        scope.launch {
+                                            try {
+                                                val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                                                val destFile = File(downloadsDir, item.name)
+                                                withContext(Dispatchers.IO) {
+                                                    client.downloadFile(item.path, destFile.absolutePath) {}
+                                                }
+                                                withContext(Dispatchers.Main) {
+                                                    isBusy = false
+                                                    Toast.makeText(context, "Saved to Downloads: ${item.name}", Toast.LENGTH_SHORT).show()
+                                                }
+                                            } catch (e: Exception) {
+                                                withContext(Dispatchers.Main) {
+                                                    isBusy = false
+                                                    Toast.makeText(context, "Download failed: ${e.message}", Toast.LENGTH_LONG).show()
+                                                }
+                                            }
+                                        }
+                                    }) {
+                                        Icon(Icons.Rounded.Download, contentDescription = "Download")
+                                    }
+                                }
+
+                                // Delete action
                                 IconButton(onClick = {
                                     isBusy = true
-                                    progressText = "Saving to Downloads..."
+                                    progressText = "Deleting remote item..."
                                     scope.launch {
                                         try {
-                                            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                                            val destFile = File(downloadsDir, item.name)
                                             withContext(Dispatchers.IO) {
-                                                client.downloadFile(item.path, destFile.absolutePath) {}
+                                                client.delete(item.path, item.isDirectory)
+                                            }
+                                            val items = withContext(Dispatchers.IO) {
+                                                client.listDirectory(currentPath)
                                             }
                                             withContext(Dispatchers.Main) {
+                                                fileItems = items
                                                 isBusy = false
-                                                Toast.makeText(context, "Saved to Downloads: ${item.name}", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(context, "Deleted remote item", Toast.LENGTH_SHORT).show()
                                             }
                                         } catch (e: Exception) {
                                             withContext(Dispatchers.Main) {
                                                 isBusy = false
-                                                Toast.makeText(context, "Download failed: ${e.message}", Toast.LENGTH_LONG).show()
+                                                Toast.makeText(context, "Delete failed: ${e.message}", Toast.LENGTH_LONG).show()
                                             }
                                         }
                                     }
                                 }) {
-                                    Icon(Icons.Rounded.Download, contentDescription = "Download")
+                                    Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                                 }
-                            }
-
-                            // Delete action
-                            IconButton(onClick = {
-                                isBusy = true
-                                progressText = "Deleting remote item..."
-                                scope.launch {
-                                    try {
-                                        withContext(Dispatchers.IO) {
-                                            client.delete(item.path, item.isDirectory)
-                                        }
-                                        val items = withContext(Dispatchers.IO) {
-                                            client.listDirectory(currentPath)
-                                        }
-                                        withContext(Dispatchers.Main) {
-                                            fileItems = items
-                                            isBusy = false
-                                            Toast.makeText(context, "Deleted remote item", Toast.LENGTH_SHORT).show()
-                                        }
-                                    } catch (e: Exception) {
-                                        withContext(Dispatchers.Main) {
-                                            isBusy = false
-                                            Toast.makeText(context, "Delete failed: ${e.message}", Toast.LENGTH_LONG).show()
-                                        }
-                                    }
-                                }
-                            }) {
-                                Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                             }
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                     }
                 }
             }
@@ -379,13 +418,15 @@ fun RemoteExplorerScreen(tab: RemoteExplorerTab) {
                 contentAlignment = Alignment.Center
             ) {
                 Card(
-                    modifier = Modifier.padding(24.dp)
+                    modifier = Modifier.padding(24.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                 ) {
                     Column(
                         modifier = Modifier.padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        CircularProgressIndicator()
+                        LoadingIndicator()
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(text = progressText, fontWeight = FontWeight.SemiBold)
                     }
@@ -397,12 +438,15 @@ fun RemoteExplorerScreen(tab: RemoteExplorerTab) {
     if (showCreateDirDialog) {
         AlertDialog(
             onDismissRequest = { showCreateDirDialog = false },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("Create Directory") },
             text = {
                 OutlinedTextField(
                     value = newDirName,
                     onValueChange = { newDirName = it },
                     label = { Text("Directory Name") },
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -437,6 +481,7 @@ fun RemoteExplorerScreen(tab: RemoteExplorerTab) {
                             }
                         }
                     },
+                    shapes = ButtonDefaults.shapes(),
                     enabled = newDirName.isNotEmpty()
                 ) {
                     Text("Create")

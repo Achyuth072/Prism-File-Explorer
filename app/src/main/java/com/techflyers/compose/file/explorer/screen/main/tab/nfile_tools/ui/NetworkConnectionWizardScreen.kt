@@ -25,6 +25,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.RemoteFileHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.service.remote.*
@@ -36,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
     val context = LocalContext.current
@@ -173,23 +177,22 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
         if (editing != null) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                ),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f))
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                )
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Edit,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(20.dp)
                     )
                     Column(modifier = Modifier.weight(1f)) {
@@ -203,7 +206,9 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                         )
                         Text(
                             text = "${editing.type} • ${editing.host}:${editing.port}",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
                         )
                     }
@@ -214,27 +219,26 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
         // Card 1: Server Details & Protocol
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            )
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Section Header
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.size(36.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.size(40.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -248,7 +252,7 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                     Column {
                         Text(
                             text = "Server Details",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMediumEmphasized,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -259,56 +263,65 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                     }
                 }
 
-                // Protocol Selector Chips
+                // Connected Protocol Selector
+                val protocolToggleColors = ToggleButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                )
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    connectionTypes.forEach { type ->
+                    connectionTypes.forEachIndexed { index, type ->
                         val isSelected = (type == selectedType)
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = {
-                                selectedType = type
-                                port = when (type) {
-                                    "FTP" -> if (ftpSecurityMode == "FTPS_IMPLICIT") "990" else "21"
-                                    "SFTP" -> "22"
-                                    "LAN/SMB" -> "445"
-                                    "WebDav" -> if (webdavProtocol == "https") "443" else "80"
-                                    else -> "21"
-                                }
-                                authMethod = when (type) {
-                                    "FTP" -> if (authMethod in listOf("PASSWORD", "ANONYMOUS")) authMethod else "PASSWORD"
-                                    "SFTP" -> if (authMethod in listOf("PASSWORD", "PRIVATE_KEY", "PASSWORD_AND_KEY")) authMethod else "PASSWORD"
-                                    "WebDav" -> if (authMethod in listOf("BASIC", "BEARER", "NONE")) authMethod else "BASIC"
-                                    "LAN/SMB" -> if (authMethod in listOf("NTLM", "GUEST", "ANONYMOUS")) authMethod else "NTLM"
-                                    else -> "PASSWORD"
-                                }
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = when (type) {
-                                        "FTP" -> Icons.Rounded.SettingsEthernet
-                                        "SFTP" -> Icons.Rounded.Terminal
-                                        "WebDav" -> Icons.Rounded.Cloud
-                                        else -> Icons.Rounded.FolderShared
-                                    },
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            label = {
-                                Text(
-                                    when (type) {
-                                        "LAN/SMB" -> "SMB / Windows"
-                                        "WebDav" -> "WebDAV"
-                                        else -> type
+                        val shapes = when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            connectionTypes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        }
+                        ToggleButton(
+                            checked = isSelected,
+                            onCheckedChange = { checked ->
+                                if (checked) {
+                                    selectedType = type
+                                    port = when (type) {
+                                        "FTP" -> if (ftpSecurityMode == "FTPS_IMPLICIT") "990" else "21"
+                                        "SFTP" -> "22"
+                                        "LAN/SMB" -> "445"
+                                        "WebDav" -> if (webdavProtocol == "https") "443" else "80"
+                                        else -> "21"
                                     }
-                                )
-                            }
-                        )
+                                    authMethod = when (type) {
+                                        "FTP" -> if (authMethod in listOf("PASSWORD", "ANONYMOUS")) authMethod else "PASSWORD"
+                                        "SFTP" -> if (authMethod in listOf("PASSWORD", "PRIVATE_KEY", "PASSWORD_AND_KEY")) authMethod else "PASSWORD"
+                                        "WebDav" -> if (authMethod in listOf("BASIC", "BEARER", "NONE")) authMethod else "BASIC"
+                                        "LAN/SMB" -> if (authMethod in listOf("NTLM", "GUEST", "ANONYMOUS")) authMethod else "NTLM"
+                                        else -> "PASSWORD"
+                                    }
+                                }
+                            },
+                            shapes = shapes,
+                            colors = protocolToggleColors,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 42.dp)
+                        ) {
+                            Text(
+                                text = when (type) {
+                                    "LAN/SMB" -> "SMB"
+                                    "WebDav" -> "WebDAV"
+                                    else -> type
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
                     }
                 }
 
@@ -316,16 +329,15 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                 if (selectedType == "LAN/SMB") {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer
+                        )
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
+                                .padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(
@@ -349,16 +361,13 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                                 }
 
                                 if (isScanningSmb) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp
-                                    )
+                                    LoadingIndicator(modifier = Modifier.size(28.dp))
                                 } else {
                                     FilledTonalButton(
                                         onClick = { smbScanner.startScan(scope) },
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                        modifier = Modifier.height(32.dp),
-                                        shape = RoundedCornerShape(8.dp)
+                                        shapes = ButtonDefaults.shapes(),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                        modifier = Modifier.height(34.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Refresh,
@@ -378,23 +387,29 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                                 LinearProgressIndicator(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(2.dp)
-                                        .clip(RoundedCornerShape(1.dp))
+                                        .height(3.dp)
+                                        .clip(RoundedCornerShape(2.dp))
                                 )
                             }
 
                             if (discoveredServers.isNotEmpty()) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                                 ) {
-                                    discoveredServers.forEach { server ->
+                                    discoveredServers.forEachIndexed { index, server ->
                                         val serverAddr = server.address.hostAddress ?: server.host ?: ""
                                         val isSelected = host == serverAddr || host == server.host
+                                        val rowShape = segmentedCardShape(
+                                            index = index,
+                                            count = discoveredServers.size,
+                                            outerRadius = 16.dp,
+                                            innerRadius = 4.dp
+                                        )
                                         Surface(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(10.dp))
+                                                .clipSegmented(rowShape)
                                                 .clickable {
                                                     host = serverAddr
                                                     if (name.isBlank() || name.startsWith("LAN/SMB")) {
@@ -407,14 +422,14 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                                                         Toast.LENGTH_SHORT
                                                     ).show()
                                                 },
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                            shape = rowShape,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                                             border = if (isSelected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
                                         ) {
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Icon(
@@ -434,7 +449,9 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                                                     )
                                                     Text(
                                                         text = "$serverAddr • ${server.discoveryMethod}",
-                                                        style = MaterialTheme.typography.bodySmall,
+                                                        style = MaterialTheme.typography.bodySmall.copy(
+                                                            fontFeatureSettings = "tnum"
+                                                        ),
                                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                 }
@@ -462,7 +479,7 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                     label = { Text("Connection Name (Optional)") },
                     placeholder = { Text("e.g. Home NAS or Office Server") },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -477,7 +494,7 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                         label = { Text("Host or IP Address") },
                         placeholder = { Text("192.168.1.100") },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
@@ -485,7 +502,7 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                         onValueChange = { port = it },
                         label = { Text("Port") },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.width(95.dp)
                     )
@@ -503,7 +520,7 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                         { Text("Leave '/' for server root (all shares), or specify '/Share' or '/Share/Folder'") }
                     } else null,
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -512,27 +529,26 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
         // Card 2: Authentication
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            )
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Section Header
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.size(36.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.size(40.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -546,7 +562,7 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                     Column {
                         Text(
                             text = "Authentication",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMediumEmphasized,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
@@ -600,7 +616,7 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                             label = { Text("Username") },
                             placeholder = { Text("e.g. admin") },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -611,7 +627,7 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                             onValueChange = { password = it },
                             label = { Text(if (authMethod == "BEARER") "Access Token" else "Password") },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                             trailingIcon = {
                                 IconButton(onClick = { showPassword = !showPassword }) {
@@ -637,12 +653,12 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                                 label = { Text("Private Key File") },
                                 placeholder = { Text(".pem, id_rsa, id_ed25519") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1f)
                             )
                             FilledTonalIconButton(
                                 onClick = { showPrivateKeyPicker = true },
-                                shape = RoundedCornerShape(12.dp),
+                                shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(52.dp)
                             ) {
                                 Icon(Icons.Rounded.FolderOpen, contentDescription = "Browse Key File")
@@ -654,7 +670,7 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                             onValueChange = { privateKeyPassphrase = it },
                             label = { Text("Key Passphrase (Optional)") },
                             singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             visualTransformation = if (showPassphrase) VisualTransformation.None else PasswordVisualTransformation(),
                             trailingIcon = {
                                 IconButton(onClick = { showPassphrase = !showPassphrase }) {
@@ -674,16 +690,15 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
         // Card 3: Advanced Settings (Collapsible)
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            )
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
@@ -695,12 +710,12 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Surface(
                             color = MaterialTheme.colorScheme.tertiaryContainer,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.size(36.dp)
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.size(40.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -714,7 +729,7 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                         Column {
                             Text(
                                 text = "Advanced Settings",
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMediumEmphasized,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
@@ -908,7 +923,7 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                                 label = { Text("Domain / Workgroup (Optional)") },
                                 placeholder = { Text("WORKGROUP") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Row(
@@ -1019,7 +1034,7 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                                     onValueChange = { connectTimeoutSec = it.filter { ch -> ch.isDigit() } },
                                     label = { Text("Connect (sec)") },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(14.dp),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1028,7 +1043,7 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                                     onValueChange = { readTimeoutSec = it.filter { ch -> ch.isDigit() } },
                                     label = { Text("Read (sec)") },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(14.dp),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1038,7 +1053,7 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                                 onValueChange = { keepAliveIntervalSec = it.filter { ch -> ch.isDigit() } },
                                 label = { Text("Keepalive Interval (sec)") },
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -1128,14 +1143,13 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                 },
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp),
-                shape = RoundedCornerShape(12.dp),
+                    .height(52.dp),
+                shapes = ButtonDefaults.shapes(),
                 enabled = !isTesting && host.isNotBlank()
             ) {
                 if (isTesting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp
+                    LoadingIndicator(
+                        modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Testing...")
@@ -1184,8 +1198,8 @@ fun NetworkConnectionWizardScreen(tab: NetworkConnectionWizardTab) {
                 },
                 modifier = Modifier
                     .weight(1f)
-                    .height(48.dp),
-                shape = RoundedCornerShape(12.dp),
+                    .height(52.dp),
+                shapes = ButtonDefaults.shapes(),
                 enabled = host.isNotBlank()
             ) {
                 Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp))

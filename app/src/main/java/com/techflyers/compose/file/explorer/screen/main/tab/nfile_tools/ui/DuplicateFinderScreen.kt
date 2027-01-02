@@ -1,16 +1,18 @@
 package com.techflyers.compose.file.explorer.screen.main.tab.nfile_tools.ui
 
+import com.techflyers.compose.file.explorer.common.ui.SegmentedPicker
+
 import android.content.Context
 import android.os.Environment
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
@@ -33,6 +35,9 @@ import com.techflyers.compose.file.explorer.App.Companion.globalClass
 import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.common.toFormattedSize
 import com.techflyers.compose.file.explorer.common.ui.CheckableText
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.ContentHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.LocalFileHolder
@@ -53,7 +58,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.security.MessageDigest
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
     val context = LocalContext.current
@@ -183,6 +188,7 @@ fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
             if (selectedFilesCount > 0) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     tonalElevation = 6.dp
                 ) {
@@ -196,18 +202,23 @@ fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
                         Column {
                             Text(
                                 text = "$selectedFilesCount files selected",
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFeatureSettings = "tnum"
+                                ),
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = "${selectedFilesSize.toFormattedSize()} reclaimable",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFeatureSettings = "tnum"
+                                ),
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
 
                         Button(
                             onClick = { showDeleteConfirmDialog = true },
+                            shapes = ButtonDefaults.shapes(),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                         ) {
                             Icon(Icons.Rounded.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -231,9 +242,9 @@ fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
                     .fillMaxWidth()
                     .padding(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(24.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Rounded.Difference,
@@ -244,7 +255,7 @@ fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.duplicate_finder),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMediumEmphasized,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -268,11 +279,10 @@ fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
                     Spacer(modifier = Modifier.height(8.dp))
 
                     // Quick Folder Chips
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         val storageRoot = Environment.getExternalStorageDirectory()
                         val downloads = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
@@ -311,18 +321,17 @@ fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
                     Spacer(modifier = Modifier.height(10.dp))
 
                     // Size Filter Chips
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Text(
+                        text = "Min Size",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = "Min Size:",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
                         MinFileSizeFilter.values().forEach { filter ->
                             FilterChip(
                                 selected = minSizeBytes == filter.bytes && !isCustomSize,
@@ -351,8 +360,9 @@ fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
                     if (isScanning) {
                         Button(
                             onClick = { stopScan() },
+                            shapes = ButtonDefaults.shapes(),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
@@ -361,7 +371,8 @@ fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
                     } else {
                         Button(
                             onClick = { startScan() },
-                            modifier = Modifier.fillMaxWidth()
+                            shapes = ButtonDefaults.shapes(),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
                             Icon(Icons.Rounded.Search, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
@@ -377,16 +388,19 @@ fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                            LoadingIndicator(modifier = Modifier.size(36.dp))
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
                                     text = stringResource(R.string.scanning_progress, scannedFilesCount, duplicateGroups.size),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontFeatureSettings = "tnum"
+                                    ),
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
@@ -402,6 +416,34 @@ fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
                 }
             }
 
+            // Idle hint before first scan
+            if (!isScanning && !hasScanned) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Difference,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.size(40.dp)
+                        )
+                        Text(
+                            text = "Choose a folder and tap Start Scan to find duplicates",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             // Results Section
             if (!isScanning && hasScanned) {
                 if (duplicateGroups.isEmpty()) {
@@ -412,12 +454,20 @@ fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(56.dp)
-                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(64.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                }
+                            }
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 text = stringResource(R.string.no_duplicates_found),
@@ -441,7 +491,9 @@ fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
                         ) {
                             Text(
                                 text = stringResource(R.string.duplicates_summary, duplicateGroups.size, totalDupFiles, totalWasted.toFormattedSize()),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFeatureSettings = "tnum"
+                                ),
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -504,6 +556,8 @@ fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
         if (showDeleteConfirmDialog) {
             AlertDialog(
                 onDismissRequest = { showDeleteConfirmDialog = false },
+                shape = RoundedCornerShape(28.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = { Text(stringResource(R.string.confirm_delete_duplicates, selectedFilesCount)) },
                 text = {
                     Column(Modifier.fillMaxWidth()) {
@@ -546,6 +600,7 @@ fun DuplicateFinderScreen(tab: DuplicateFinderTab) {
                 confirmButton = {
                     Button(
                         onClick = { deleteSelectedFiles() },
+                        shapes = ButtonDefaults.shapes(),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                     ) {
                         Text(stringResource(R.string.delete))
@@ -593,10 +648,10 @@ private fun DuplicateGroupCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(14.dp)) {
             // Group Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -624,59 +679,77 @@ private fun DuplicateGroupCard(
                 }
                 Text(
                     text = "${group.size.toFormattedSize()} • ${group.files.size} copies",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium
                 )
             }
 
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 8.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest
-            )
+            Spacer(modifier = Modifier.height(10.dp))
 
             // File items list
-            group.files.forEach { item ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onToggleFileSelection(item) }
-                        .padding(vertical = 6.dp, horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(
-                        checked = item.isSelectedForDeletion,
-                        onCheckedChange = { onToggleFileSelection(item) }
+            Column(verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)) {
+                group.files.forEachIndexed { index, item ->
+                    val rowShape = segmentedCardShape(
+                        index = index,
+                        count = group.files.size,
+                        outerRadius = 14.dp,
+                        innerRadius = 4.dp
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = item.file.parentFile?.absolutePath ?: item.file.absolutePath,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = if (item.isSelectedForDeletion) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = item.file.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    TooltipIconButton(
-                        tooltip = stringResource(R.string.open_containing_folder),
-                        onClick = { onOpenFile(item) },
-                        modifier = Modifier.size(32.dp)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clipSegmented(rowShape)
+                            .clickable { onToggleFileSelection(item) },
+                        shape = rowShape,
+                        color = if (item.isSelectedForDeletion) {
+                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        }
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.OpenInNew,
-                            contentDescription = stringResource(R.string.open_containing_folder),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = item.isSelectedForDeletion,
+                                onCheckedChange = { onToggleFileSelection(item) }
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.file.parentFile?.absolutePath ?: item.file.absolutePath,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = if (item.isSelectedForDeletion) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = item.file.name,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            TooltipIconButton(
+                                tooltip = stringResource(R.string.open_containing_folder),
+                                onClick = { onOpenFile(item) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.OpenInNew,
+                                    contentDescription = stringResource(R.string.open_containing_folder),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -792,6 +865,7 @@ private fun computeFullHash(file: File): String {
     } catch (_: Exception) { "" }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FolderPickerDialog(
     initialFolder: File,
@@ -819,13 +893,15 @@ private fun FolderPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(R.string.custom_folder_picker),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -893,6 +969,7 @@ private fun FolderPickerDialog(
                         },
                         label = { Text("Folder Path") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -918,33 +995,47 @@ private fun FolderPickerDialog(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(200.dp)
+                            .height(200.dp),
+                        verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                     ) {
-                        items(subfolders) { folder ->
-                            Row(
+                        itemsIndexed(subfolders) { index, folder ->
+                            val rowShape = segmentedCardShape(
+                                index = index,
+                                count = subfolders.size,
+                                outerRadius = 14.dp,
+                                innerRadius = 4.dp
+                            )
+                            Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .clipSegmented(rowShape)
                                     .clickable {
                                         currentDir = folder
                                         directPathInput = folder.absolutePath
-                                    }
-                                    .padding(vertical = 8.dp, horizontal = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    },
+                                shape = rowShape,
+                                color = MaterialTheme.colorScheme.surfaceContainer
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Folder,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = folder.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 10.dp, horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Folder,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = folder.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -959,7 +1050,8 @@ private fun FolderPickerDialog(
                         if (f.exists() && f.isDirectory) f else currentDir
                     } else currentDir
                     onFolderSelected(target)
-                }
+                },
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text(stringResource(R.string.select_this_folder))
             }
@@ -972,6 +1064,7 @@ private fun FolderPickerDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CustomSizeLimitDialog(
     currentSizeBytes: Long,
@@ -984,6 +1077,8 @@ private fun CustomSizeLimitDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text(stringResource(R.string.custom_size_limit)) },
         text = {
             Column {
@@ -992,35 +1087,32 @@ private fun CustomSizeLimitDialog(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = sizeInput,
-                        onValueChange = { sizeInput = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Size") },
-                        singleLine = true,
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        units.forEach { unit ->
-                            FilterChip(
-                                selected = selectedUnit == unit,
-                                onClick = { selectedUnit = unit },
-                                label = { Text(unit, fontSize = 12.sp) }
-                            )
-                        }
-                    }
-                }
+                OutlinedTextField(
+                    value = sizeInput,
+                    onValueChange = { sizeInput = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Size") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                SegmentedPicker(
+                    items = units,
+                    selected = selectedUnit,
+                    onSelect = { selectedUnit = it },
+                    label = { it },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 40.dp)
+                )
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = {
                     val num = sizeInput.toLongOrNull() ?: 0L
                     val multiplier = when (selectedUnit) {
@@ -1032,7 +1124,8 @@ private fun CustomSizeLimitDialog(
                     val totalBytes = num * multiplier
                     val label = "> $num $selectedUnit"
                     onSizeSelected(totalBytes, label)
-                }
+                },
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text(stringResource(R.string.confirm))
             }

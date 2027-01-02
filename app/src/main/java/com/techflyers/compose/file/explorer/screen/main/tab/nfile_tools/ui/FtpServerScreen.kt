@@ -3,9 +3,12 @@ package com.techflyers.compose.file.explorer.screen.main.tab.nfile_tools.ui
 import android.content.Intent
 import android.os.Environment
 import android.widget.Toast
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -22,12 +25,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import com.techflyers.compose.file.explorer.common.ui.pressMorphClip
 import com.techflyers.compose.file.explorer.screen.main.tab.files.provider.StorageProvider
 import com.techflyers.compose.file.explorer.screen.main.tab.files.service.FtpForegroundService
 import com.techflyers.compose.file.explorer.screen.main.tab.files.service.FtpServer
 import com.techflyers.compose.file.explorer.screen.main.tab.nfile_tools.FtpServerTab
 import java.io.File
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FtpServerTabContentView(tab: FtpServerTab) {
     val context = LocalContext.current
@@ -56,9 +61,10 @@ fun FtpServerTabContentView(tab: FtpServerTab) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 12.dp),
+            shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
                 containerColor = if (isRunning) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceVariant
+                else MaterialTheme.colorScheme.surfaceContainer
             )
         ) {
             Row(
@@ -67,25 +73,39 @@ fun FtpServerTabContentView(tab: FtpServerTab) {
                     .padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = if (isRunning) Icons.Rounded.SettingsEthernet else Icons.Rounded.PortableWifiOff,
-                    contentDescription = null,
-                    tint = if (isRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.size(52.dp)
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = if (isRunning) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                    else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isRunning) Icons.Rounded.SettingsEthernet else Icons.Rounded.PortableWifiOff,
+                            contentDescription = null,
+                            tint = if (isRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
                     Text(
                         text = if (isRunning) "Server Status: ACTIVE" else "Server Status: INACTIVE",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleMediumEmphasized,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isRunning) MaterialTheme.colorScheme.onPrimaryContainer
+                        else MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (isRunning) "ftp://${FtpServer.getLocalIpAddress()}:${FtpServer.getPort()}"
                         else "Server is stopped. Click start below to share files.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFeatureSettings = if (isRunning) "tnum" else null
+                        ),
+                        color = if (isRunning) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -100,22 +120,38 @@ fun FtpServerTabContentView(tab: FtpServerTab) {
             label = { Text("FTP Connection Port") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             enabled = !isRunning,
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth()
         )
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .clickable(enabled = !isRunning) { isAnonymous = !isAnonymous },
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
-            Checkbox(
-                checked = isAnonymous,
-                onCheckedChange = { if (!isRunning) isAnonymous = it },
-                enabled = !isRunning
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Enable Anonymous Access")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Enable Anonymous Access",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+                Switch(
+                    checked = isAnonymous,
+                    onCheckedChange = { if (!isRunning) isAnonymous = it },
+                    enabled = !isRunning
+                )
+            }
         }
 
         if (!isAnonymous) {
@@ -125,6 +161,7 @@ fun FtpServerTabContentView(tab: FtpServerTab) {
                 onValueChange = { if (!isRunning) username = it },
                 label = { Text("FTP Username") },
                 enabled = !isRunning,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(12.dp))
@@ -137,6 +174,7 @@ fun FtpServerTabContentView(tab: FtpServerTab) {
                 enabled = !isRunning,
                 isError = password.isEmpty(),
                 supportingText = { if (password.isEmpty()) Text("Required unless anonymous access is on") },
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -175,12 +213,17 @@ fun FtpServerTabContentView(tab: FtpServerTab) {
         Spacer(modifier = Modifier.height(10.dp))
 
         // Directory Picker Box
+        val pickerInteraction = remember { MutableInteractionSource() }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                .clickable(enabled = !isRunning) { showFolderPicker = true }
+                .pressMorphClip(pickerInteraction, defaultRadius = 20.dp, pressedRadius = 12.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .clickable(
+                    enabled = !isRunning,
+                    interactionSource = pickerInteraction,
+                    indication = LocalIndication.current
+                ) { showFolderPicker = true }
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -223,9 +266,10 @@ fun FtpServerTabContentView(tab: FtpServerTab) {
                     Toast.makeText(context, "FTP Server started successfully", Toast.LENGTH_SHORT).show()
                 }
             },
+            shapes = ButtonDefaults.shapes(),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .height(54.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (isRunning) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.primary
