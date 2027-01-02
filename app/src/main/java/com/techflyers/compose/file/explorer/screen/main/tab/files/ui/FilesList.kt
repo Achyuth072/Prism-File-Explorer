@@ -659,7 +659,7 @@ fun ColumnScope.FilesList(tab: FilesTab) {
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = " → ${pasteDestination.displayName}",
+                                    text = " → ${pasteDestination?.displayName ?: tab.activeFolder.displayName}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,

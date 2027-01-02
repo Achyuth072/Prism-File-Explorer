@@ -1918,9 +1918,9 @@ class VideoPlayerInstance(
                 val safeIdx = idx.coerceIn(0, uris.lastIndex)
                 val fallbackPos = pos ?: savedPositionFor(uris[safeIdx])
                 exoPlayer?.pause()
+                _currentPositionMs.value = fallbackPos
                 _playerState.update {
                     it.copy(
-                        currentPosition = fallbackPos,
                         isPlaying = false,
                         isLoading = false,
                         pendingVlcActivityFallback = true

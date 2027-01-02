@@ -163,7 +163,7 @@ fun OpenWithAppListDialog(
                         fontWeight = FontWeight.Bold
                     )
                     Space(size = 12.dp)
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
             return
