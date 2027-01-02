@@ -2,9 +2,13 @@ package com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -27,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.common.ui.Space
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RenameBookmarkDialog(
     show: Boolean,
@@ -48,6 +53,8 @@ fun RenameBookmarkDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         icon = {
             Icon(
                 imageVector = Icons.Outlined.Edit,
@@ -65,6 +72,7 @@ fun RenameBookmarkDialog(
                     onValueChange = { nameInput = it },
                     label = { Text(stringResource(R.string.name)) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(focusRequester)
@@ -73,24 +81,28 @@ fun RenameBookmarkDialog(
                 Text(
                     text = targetPath,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = {
                     onConfirm(nameInput.text)
                     onDismissRequest()
-                }
+                },
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text(stringResource(R.string.confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest) {
+            TextButton(
+                onClick = onDismissRequest,
+                shapes = ButtonDefaults.shapes()
+            ) {
                 Text(stringResource(R.string.cancel))
             }
         }

@@ -2,10 +2,13 @@ package com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -22,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.techflyers.compose.file.explorer.R
 import java.io.File
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AddCustomFolderDialog(
     show: Boolean,
@@ -36,6 +40,8 @@ fun AddCustomFolderDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         icon = {
             Icon(
                 imageVector = Icons.Rounded.Folder,
@@ -58,30 +64,35 @@ fun AddCustomFolderDialog(
                     isError = errorMessage != null,
                     supportingText = errorMessage?.let { { Text(it) } },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
             val folderNotExistStr = stringResource(R.string.folder_does_not_exist)
-            TextButton(
+            Button(
                 onClick = {
                     val cleanPath = folderPath.trim()
-                    if (cleanPath.isEmpty()) return@TextButton
+                    if (cleanPath.isEmpty()) return@Button
                     val target = File(cleanPath)
                     if (!target.exists() || !target.isDirectory) {
                         errorMessage = folderNotExistStr
-                        return@TextButton
+                        return@Button
                     }
                     onConfirm(cleanPath)
                     onDismissRequest()
-                }
+                },
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text(stringResource(R.string.confirm))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest) {
+            TextButton(
+                onClick = onDismissRequest,
+                shapes = ButtonDefaults.shapes()
+            ) {
                 Text(stringResource(R.string.cancel))
             }
         }

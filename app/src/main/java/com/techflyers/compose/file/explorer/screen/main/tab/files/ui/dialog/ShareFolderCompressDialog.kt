@@ -6,17 +6,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.OutlinedTextField
@@ -32,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +71,7 @@ private data class CompressionLevelOption(
     val level: Int
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ShareFolderCompressDialog(
     show: Boolean,
@@ -126,6 +131,8 @@ fun ShareFolderCompressDialog(
                 onDismissRequest()
             }
         },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         icon = {
             Icon(
                 imageVector = Icons.Rounded.Share,
@@ -136,7 +143,7 @@ fun ShareFolderCompressDialog(
         title = {
             Text(
                 text = if (isCompressing) "Compressing Archive..." else "Compress & Share",
-                style = MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.titleLargeEmphasized
             )
         },
         text = {
@@ -167,22 +174,31 @@ fun ShareFolderCompressDialog(
                             readOnly = true,
                             label = { Text("Archive Type") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = formatExpanded) },
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                                 .fillMaxWidth()
                         )
                         ExposedDropdownMenu(
                             expanded = formatExpanded,
-                            onDismissRequest = { formatExpanded = false }
+                            onDismissRequest = { formatExpanded = false },
+                            containerColor = Color.Transparent,
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
                         ) {
-                            formats.forEachIndexed { index, fmt ->
-                                DropdownMenuItem(
-                                    text = { Text(fmt.label) },
-                                    onClick = {
-                                        selectedFormatIndex = index
-                                        formatExpanded = false
-                                    }
-                                )
+                            Column(verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)) {
+                                formats.forEachIndexed { index, fmt ->
+                                    SegmentedDropdownMenuItem(
+                                        text = { Text(fmt.label) },
+                                        index = index,
+                                        count = formats.size,
+                                        selected = index == selectedFormatIndex,
+                                        onClick = {
+                                            selectedFormatIndex = index
+                                            formatExpanded = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -198,28 +214,37 @@ fun ShareFolderCompressDialog(
                             readOnly = true,
                             label = { Text("Compression Level") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = levelExpanded) },
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                                 .fillMaxWidth()
                         )
                         ExposedDropdownMenu(
                             expanded = levelExpanded,
-                            onDismissRequest = { levelExpanded = false }
+                            onDismissRequest = { levelExpanded = false },
+                            containerColor = Color.Transparent,
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
                         ) {
-                            levels.forEachIndexed { index, lvl ->
-                                DropdownMenuItem(
-                                    text = { Text(lvl.name) },
-                                    onClick = {
-                                        selectedLevelIndex = index
-                                        levelExpanded = false
-                                    }
-                                )
+                            Column(verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)) {
+                                levels.forEachIndexed { index, lvl ->
+                                    SegmentedDropdownMenuItem(
+                                        text = { Text(lvl.name) },
+                                        index = index,
+                                        count = levels.size,
+                                        selected = index == selectedLevelIndex,
+                                        onClick = {
+                                            selectedLevelIndex = index
+                                            levelExpanded = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
                 } else {
                     // Compressing progress UI
-                    LinearProgressIndicator(
+                    LinearWavyProgressIndicator(
                         progress = { if (progressPercent > 0f) progressPercent else 0f },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -238,7 +263,9 @@ fun ShareFolderCompressDialog(
                         Space(8.dp)
                         Text(
                             text = "${(progressPercent.coerceAtLeast(0f) * 100).toInt()}%",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -450,7 +477,8 @@ fun ShareFolderCompressDialog(
                                 }
                             }
                         }
-                    }
+                    },
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text("Compress & Share")
                 }
@@ -466,7 +494,8 @@ fun ShareFolderCompressDialog(
                         isCompressing = false
                     }
                     onDismissRequest()
-                }
+                },
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text(stringResource(R.string.cancel))
             }

@@ -6,11 +6,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,9 +28,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.common.ui.BottomSheetDialog
+import com.techflyers.compose.file.explorer.common.ui.SegmentedPicker
 import com.techflyers.compose.file.explorer.screen.main.tab.files.task.ScheduledFileTask
 import com.techflyers.compose.file.explorer.screen.main.tab.files.task.ScheduledTaskStore
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CreateScheduledTaskDialog(
     show: Boolean,
@@ -54,21 +59,36 @@ fun CreateScheduledTaskDialog(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(stringResource(R.string.create_task), style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.name)) }, modifier = Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !move, onClick = { move = false }, label = { Text(stringResource(R.string.copy)) })
-                FilterChip(selected = move, onClick = { move = true }, label = { Text(stringResource(R.string.move)) })
-            }
-            OutlinedTextField(value = source, onValueChange = { source = it }, label = { Text(stringResource(R.string.source_folder)) }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = dest, onValueChange = { dest = it }, label = { Text(stringResource(R.string.destination_folder)) }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = regex, onValueChange = { regex = it }, label = { Text(stringResource(R.string.filename_regex)) }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = destPattern, onValueChange = { destPattern = it }, label = { Text(stringResource(R.string.dest_name_pattern)) }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = delayMinutes, onValueChange = { delayMinutes = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.delay_minutes)) }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = periodicMinutes, onValueChange = { periodicMinutes = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.periodic_minutes)) }, modifier = Modifier.fillMaxWidth())
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.enabled), modifier = Modifier.weight(1f))
-                Switch(checked = enabled, onCheckedChange = { enabled = it })
+            Text(stringResource(R.string.create_task), style = MaterialTheme.typography.headlineSmall)
+            val fieldShape = RoundedCornerShape(16.dp)
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.name)) }, shape = fieldShape, modifier = Modifier.fillMaxWidth())
+            val copyLabel = stringResource(R.string.copy)
+            val moveLabel = stringResource(R.string.move)
+            SegmentedPicker(
+                items = listOf(false, true),
+                selected = move,
+                onSelect = { move = it },
+                label = { if (it) moveLabel else copyLabel },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(value = source, onValueChange = { source = it }, label = { Text(stringResource(R.string.source_folder)) }, shape = fieldShape, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = dest, onValueChange = { dest = it }, label = { Text(stringResource(R.string.destination_folder)) }, shape = fieldShape, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = regex, onValueChange = { regex = it }, label = { Text(stringResource(R.string.filename_regex)) }, shape = fieldShape, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = destPattern, onValueChange = { destPattern = it }, label = { Text(stringResource(R.string.dest_name_pattern)) }, shape = fieldShape, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = delayMinutes, onValueChange = { delayMinutes = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.delay_minutes)) }, shape = fieldShape, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = periodicMinutes, onValueChange = { periodicMinutes = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.periodic_minutes)) }, shape = fieldShape, modifier = Modifier.fillMaxWidth())
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(stringResource(R.string.enabled), modifier = Modifier.weight(1f))
+                    Switch(checked = enabled, onCheckedChange = { enabled = it })
+                }
             }
             Button(
                 onClick = {
@@ -87,11 +107,12 @@ fun CreateScheduledTaskDialog(
                     )
                     onDismiss()
                 },
+                shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.save))
             }
-            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(android.R.string.cancel))
             }
         }

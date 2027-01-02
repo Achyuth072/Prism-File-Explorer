@@ -1,15 +1,18 @@
 package com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog
 
+import com.techflyers.compose.file.explorer.common.ui.SegmentedPicker
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,23 +23,28 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,7 +61,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
 import com.techflyers.compose.file.explorer.R
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
 import com.techflyers.compose.file.explorer.common.ui.Space
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.pressMorphClip
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.VirtualFileHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.CompactFilterChip
 import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.CustomFilterItem
@@ -62,6 +74,7 @@ import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.FilterSco
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FilterCustomizationDialog(
     initialScope: FilterScope = FilterScope.GENERAL,
@@ -123,8 +136,20 @@ fun FilterCustomizationDialog(
                 editingItem = null
                 isAddingNew = false
             },
+            shape = MaterialTheme.shapes.largeIncreased,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = if (isAddingNew) Icons.Rounded.Add else Icons.Rounded.Edit,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
             title = {
-                Text(if (isAddingNew) "Add Filter" else "Edit Filter")
+                Text(
+                    text = if (isAddingNew) "Add Filter" else "Edit Filter",
+                    style = MaterialTheme.typography.headlineSmallEmphasized
+                )
             },
             text = {
                 val isTimeEdit = current?.isTimeFilter() == true
@@ -136,6 +161,7 @@ fun FilterCustomizationDialog(
                         label = { Text("Filter Name") },
                         placeholder = { Text("e.g. RAW Photos, Code, Logs") },
                         singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (!isTimeEdit && !isTextFilterEdit) {
@@ -144,6 +170,7 @@ fun FilterCustomizationDialog(
                             onValueChange = { extInput = it },
                             label = { Text("File Extensions (comma-separated)") },
                             placeholder = { Text("e.g. jpg, png, webp (or __folder__ for folders)") },
+                            shape = MaterialTheme.shapes.medium,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text(
@@ -205,7 +232,8 @@ fun FilterCustomizationDialog(
                             editingItem = null
                             isAddingNew = false
                         }
-                    }
+                    },
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text("Save")
                 }
@@ -215,7 +243,8 @@ fun FilterCustomizationDialog(
                     onClick = {
                         editingItem = null
                         isAddingNew = false
-                    }
+                    },
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text("Cancel")
                 }
@@ -225,6 +254,8 @@ fun FilterCustomizationDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.largeIncreased,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         icon = {
             Icon(
                 imageVector = Icons.Rounded.FilterList,
@@ -235,8 +266,7 @@ fun FilterCustomizationDialog(
         title = {
             Text(
                 text = "Customize Filters",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.headlineSmallEmphasized
             )
         },
         text = {
@@ -248,11 +278,11 @@ fun FilterCustomizationDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -266,50 +296,36 @@ fun FilterCustomizationDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CompactFilterChip(
-                            label = "Top",
-                            selected = !prefs.filterBarAtBottom,
-                            onClick = {
-                                prefs.filterBarAtBottom = false
-                                onUpdated()
-                            }
-                        )
-                        CompactFilterChip(
-                            label = "Bottom",
-                            selected = prefs.filterBarAtBottom,
-                            onClick = {
-                                prefs.filterBarAtBottom = true
-                                onUpdated()
-                            }
-                        )
-                    }
+                    SegmentedPicker(
+                        items = listOf(false, true),
+                        selected = prefs.filterBarAtBottom,
+                        onSelect = { atBottom ->
+                            prefs.filterBarAtBottom = atBottom
+                            onUpdated()
+                        },
+                        label = { atBottom -> if (atBottom) "Bottom" else "Top" },
+                        fillWidth = false,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.heightIn(min = 34.dp)
+                    )
                 }
 
-                // Scope Selector: General / Search / Category
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    CompactFilterChip(
-                        label = "General Filters",
-                        selected = activeScope == FilterScope.GENERAL,
-                        onClick = { activeScope = FilterScope.GENERAL },
-                        modifier = Modifier.weight(1f)
-                    )
-                    CompactFilterChip(
-                        label = "Search Filters",
-                        selected = activeScope == FilterScope.SEARCH,
-                        onClick = { activeScope = FilterScope.SEARCH },
-                        modifier = Modifier.weight(1f)
-                    )
-                    CompactFilterChip(
-                        label = "Categories",
-                        selected = activeScope == FilterScope.CATEGORY,
-                        onClick = { activeScope = FilterScope.CATEGORY },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                // Scope Selector: General / Search / Categories
+                val scopes = listOf(
+                    FilterScope.GENERAL to "General",
+                    FilterScope.SEARCH to "Search",
+                    FilterScope.CATEGORY to "Categories"
+                )
+                SegmentedPicker(
+                    items = scopes.map { it.first },
+                    selected = activeScope,
+                    onSelect = { activeScope = it },
+                    label = { scope -> scopes.first { it.first == scope }.second },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 38.dp)
+                )
 
                 if (activeScope == FilterScope.CATEGORY) {
                     val categoryTabs = listOf(
@@ -336,7 +352,9 @@ fun FilterCustomizationDialog(
                     }
                 }
 
-                HorizontalDivider()
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                )
 
                 val listState = rememberLazyListState()
                 val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
@@ -349,20 +367,28 @@ fun FilterCustomizationDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 280.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                 ) {
                     itemsIndexed(filterItems, key = { _, item -> item.id }) { index, item ->
+                        val rowShape = segmentedCardShape(index, filterItems.size, outerRadius = 16.dp)
+                        val rowInteractionSource = remember { MutableInteractionSource() }
                         ReorderableItem(reorderableState, key = item.id) { isDragging ->
                             val bgAnim by animateColorAsState(
                                 targetValue = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHighest
                                 else MaterialTheme.colorScheme.surfaceContainerLow,
+                                animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                                 label = "filterDragBg"
                             )
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(bgAnim, RoundedCornerShape(8.dp))
-                                    .clickable { editingItem = item }
+                                    .pressMorphClip(rowInteractionSource, rowShape)
+                                    .clipSegmented(rowShape)
+                                    .background(bgAnim, rowShape)
+                                    .clickable(
+                                        interactionSource = rowInteractionSource,
+                                        indication = ripple()
+                                    ) { editingItem = item }
                                     .padding(horizontal = 4.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -370,10 +396,11 @@ fun FilterCustomizationDialog(
                                     modifier = Modifier
                                         .size(32.dp)
                                         .draggableHandle(),
+                                    shapes = IconButtonDefaults.shapes(),
                                     onClick = {}
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.DragHandle,
+                                        imageVector = Icons.Rounded.DragHandle,
                                         contentDescription = "Reorder",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp)
@@ -408,6 +435,7 @@ fun FilterCustomizationDialog(
 
                                 IconButton(
                                     onClick = { editingItem = item },
+                                    shapes = IconButtonDefaults.shapes(),
                                     modifier = Modifier.size(28.dp)
                                 ) {
                                     Icon(
@@ -422,6 +450,7 @@ fun FilterCustomizationDialog(
                                         filterItems.removeAt(index)
                                         persistCurrentList()
                                     },
+                                    shapes = IconButtonDefaults.shapes(),
                                     modifier = Modifier.size(28.dp)
                                 ) {
                                     Icon(
@@ -446,7 +475,8 @@ fun FilterCustomizationDialog(
 
                 OutlinedButton(
                     onClick = { isAddingNew = true },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Add,
@@ -458,7 +488,7 @@ fun FilterCustomizationDialog(
                 }
             }
         },
-        confirmButton = {
+        dismissButton = {
             TextButton(
                 onClick = {
                     filterItems.clear()
@@ -469,7 +499,8 @@ fun FilterCustomizationDialog(
                     }
                     filterItems.addAll(defaults)
                     persistCurrentList()
-                }
+                },
+                shapes = ButtonDefaults.shapes()
             ) {
                 Icon(
                     imageVector = Icons.Rounded.RestartAlt,
@@ -480,8 +511,11 @@ fun FilterCustomizationDialog(
                 Text("Reset")
             }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
+        confirmButton = {
+            FilledTonalButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes()
+            ) {
                 Text("Close")
             }
         }

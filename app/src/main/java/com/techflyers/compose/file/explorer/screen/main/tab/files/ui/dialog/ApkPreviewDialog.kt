@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -42,20 +44,21 @@ import androidx.compose.material.icons.filled.Update
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,7 +90,11 @@ import com.techflyers.compose.file.explorer.coil.apk.ApkBundleHelper
 import com.techflyers.compose.file.explorer.common.toFormattedDate
 import com.techflyers.compose.file.explorer.common.toFormattedSize
 import com.techflyers.compose.file.explorer.common.ui.BottomSheetDialog
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.SegmentedPicker
 import com.techflyers.compose.file.explorer.common.ui.Space
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.LocalFileHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.ApkInfo
@@ -111,7 +118,7 @@ fun ApkPreviewDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ApkPreviewDialog(
     show: Boolean,
@@ -232,7 +239,7 @@ fun ApkPreviewDialog(
                             .height(200.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator()
+                        LoadingIndicator(modifier = Modifier.size(44.dp))
                     }
                 } else if (apkInfo == null) {
                     Column(
@@ -292,9 +299,7 @@ fun ApkPreviewDialog(
 
                             Text(
                                 text = info.appName,
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontWeight = FontWeight.Bold
-                                ),
+                                style = MaterialTheme.typography.headlineSmallEmphasized,
                                 textAlign = TextAlign.Center,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -365,7 +370,8 @@ fun ApkPreviewDialog(
                                     globalClass.zipManager.openArchive(apkFile)
                                     onDismissRequest()
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
+                                shapes = ButtonDefaults.shapes()
                             ) {
                                 Icon(
                                     Icons.Default.FolderOpen,
@@ -397,14 +403,14 @@ fun ApkPreviewDialog(
                                     }
                                 },
                                 enabled = !ApkBundleInstaller.isInstalling,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
+                                shapes = ButtonDefaults.shapes()
                             ) {
                                 if (ApkBundleInstaller.isInstalling &&
                                     ApkBundleInstaller.activeBundlePath == apkFile.file.absolutePath
                                 ) {
-                                    CircularProgressIndicator(
+                                    LoadingIndicator(
                                         modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp,
                                         color = MaterialTheme.colorScheme.onPrimary
                                     )
                                     Space(size = 8.dp)
@@ -453,7 +459,8 @@ fun ApkPreviewDialog(
                         if (!showExtraDetails) {
                             OutlinedButton(
                                 onClick = { showExtraDetails = true },
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                shapes = ButtonDefaults.shapes()
                             ) {
                                 Text(stringResource(R.string.properties))
                             }
@@ -461,30 +468,15 @@ fun ApkPreviewDialog(
 
                         if (showExtraDetails) {
                             Space(size = 12.dp)
-                            // Tab Row
-                            TabRow(
-                                selectedTabIndex = selectedTab,
-                                containerColor = Color.Transparent,
-                                indicator = { tabPositions ->
-                                    if (selectedTab < tabPositions.size) {
-                                        TabRowDefaults.SecondaryIndicator(
-                                            modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            ) {
-                                Tab(
-                                    selected = selectedTab == 0,
-                                    onClick = { selectedTab = 0 },
-                                    text = { Text(stringResource(R.string.details)) }
-                                )
-                                Tab(
-                                    selected = selectedTab == 1,
-                                    onClick = { selectedTab = 1 },
-                                    text = { Text(stringResource(R.string.permissions)) }
-                                )
-                            }
+                            SegmentedPicker(
+                                labels = listOf(
+                                    stringResource(R.string.details),
+                                    stringResource(R.string.permissions),
+                                ),
+                                selectedIndex = selectedTab,
+                                onSelectIndex = { selectedTab = it },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
 
                             Space(size = 16.dp)
 
@@ -502,6 +494,7 @@ fun ApkPreviewDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LiveBundleInstallStatusCard(
     packageName: String,
@@ -532,7 +525,7 @@ private fun LiveBundleInstallStatusCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = containerColor,
             contentColor = contentColor
@@ -578,9 +571,8 @@ private fun LiveBundleInstallStatusCard(
                             )
                         }
                         else -> {
-                            CircularProgressIndicator(
+                            LoadingIndicator(
                                 modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.2.dp,
                                 color = contentColor
                             )
                         }
@@ -600,7 +592,9 @@ private fun LiveBundleInstallStatusCard(
                     Space(size = 8.dp)
                     Text(
                         text = "${(progress.coerceIn(0f, 1f) * 100).toInt()}%",
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFeatureSettings = "tnum"
+                        ),
                         fontWeight = FontWeight.Bold,
                         color = contentColor
                     )
@@ -614,7 +608,7 @@ private fun LiveBundleInstallStatusCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
+                            .clip(CircleShape),
                         color = contentColor,
                         trackColor = contentColor.copy(alpha = 0.2f)
                     )
@@ -624,7 +618,7 @@ private fun LiveBundleInstallStatusCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
+                            .clip(CircleShape),
                         color = contentColor,
                         trackColor = contentColor.copy(alpha = 0.2f)
                     )
@@ -714,76 +708,46 @@ private fun LiveBundleInstallStatusCard(
 
 @Composable
 private fun DetailsTab(info: ApkInfo) {
+    val entries = buildList {
+        add(Triple(Icons.Default.Badge, stringResource(R.string.version_code), info.versionCode))
+        add(Triple(Icons.Default.Storage, stringResource(R.string.size), info.size))
+        info.minSdkVersion?.let {
+            add(Triple(Icons.Default.Android, stringResource(R.string.minimum_sdk), "API $it"))
+        }
+        info.targetSdkVersion?.let {
+            add(Triple(Icons.Default.GpsFixed, stringResource(R.string.target_sdk), "API $it"))
+        }
+        if (info.isInstalled) {
+            add(
+                Triple(
+                    Icons.Default.Update,
+                    stringResource(R.string.installed_version),
+                    info.installedVersion ?: globalClass.getString(R.string.unknown)
+                )
+            )
+            info.installTime?.let {
+                add(Triple(Icons.Default.Schedule, stringResource(R.string.install_date), it))
+            }
+            info.lastUpdateTime?.let {
+                add(Triple(Icons.Default.History, stringResource(R.string.last_update), it))
+            }
+        }
+    }
     LazyColumn(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 160.dp, max = 360.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
     ) {
-        item {
+        items(entries.size) { index ->
+            val (icon, label, value) = entries[index]
+            val shape = segmentedCardShape(index, entries.size)
             DetailItem(
-                icon = Icons.Default.Badge,
-                label = stringResource(R.string.version_code),
-                value = info.versionCode
+                icon = icon,
+                label = label,
+                value = value,
+                shape = shape
             )
-        }
-
-        item {
-            DetailItem(
-                icon = Icons.Default.Storage,
-                label = stringResource(R.string.size),
-                value = info.size
-            )
-        }
-
-        if (info.minSdkVersion != null) {
-            item {
-                DetailItem(
-                    icon = Icons.Default.Android,
-                    label = stringResource(R.string.minimum_sdk),
-                    value = "API ${info.minSdkVersion}"
-                )
-            }
-        }
-
-        if (info.targetSdkVersion != null) {
-            item {
-                DetailItem(
-                    icon = Icons.Default.GpsFixed,
-                    label = stringResource(R.string.target_sdk),
-                    value = "API ${info.targetSdkVersion}"
-                )
-            }
-        }
-
-        if (info.isInstalled) {
-            item {
-                DetailItem(
-                    icon = Icons.Default.Update,
-                    label = stringResource(R.string.installed_version),
-                    value = info.installedVersion ?: globalClass.getString(R.string.unknown)
-                )
-            }
-
-            info.installTime?.let { time ->
-                item {
-                    DetailItem(
-                        icon = Icons.Default.Schedule,
-                        label = stringResource(R.string.install_date),
-                        value = time
-                    )
-                }
-            }
-
-            info.lastUpdateTime?.let { time ->
-                item {
-                    DetailItem(
-                        icon = Icons.Default.History,
-                        label = stringResource(R.string.last_update),
-                        value = time
-                    )
-                }
-            }
         }
     }
 }
@@ -808,18 +772,23 @@ private fun PermissionsTab(permissions: List<String>) {
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 160.dp, max = 360.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
         ) {
-            items(permissions) { permission ->
+            items(permissions.size) { index ->
+                val permission = permissions[index]
+                val shape = segmentedCardShape(index, permissions.size)
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clipSegmented(shape),
+                    shape = shape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     ),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -845,12 +814,16 @@ private fun PermissionsTab(permissions: List<String>) {
 private fun DetailItem(
     icon: ImageVector,
     label: String,
-    value: String
+    value: String,
+    shape: RoundedCornerShape = RoundedCornerShape(20.dp)
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clipSegmented(shape),
+        shape = shape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {

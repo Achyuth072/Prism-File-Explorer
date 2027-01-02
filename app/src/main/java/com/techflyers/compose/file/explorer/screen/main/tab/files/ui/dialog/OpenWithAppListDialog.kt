@@ -22,14 +22,17 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,7 +60,11 @@ import com.techflyers.compose.file.explorer.common.fromJson
 import com.techflyers.compose.file.explorer.common.toJson
 import com.techflyers.compose.file.explorer.common.ui.BottomSheetDialog
 import com.techflyers.compose.file.explorer.common.ui.DynamicSelectTextField
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.SheetTitle
 import com.techflyers.compose.file.explorer.common.ui.Space
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.LocalFileHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.OpenWithActivityHolder
@@ -77,7 +84,7 @@ private enum class OpenWithSort {
     PACKAGE
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OpenWithAppListDialog(
     show: Boolean,
@@ -216,13 +223,11 @@ fun OpenWithAppListDialog(
             onDismissRequest = onDismissRequest
         ) {
             Column(Modifier.animateContentSize()) {
-                Text(
+                SheetTitle(
                     modifier = Modifier
                         .padding(horizontal = 16.dp)
                         .fillMaxWidth(),
                     text = stringResource(id = R.string.open_with),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
 
@@ -277,22 +282,37 @@ fun OpenWithAppListDialog(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                     singleLine = true,
-                    shape = RoundedCornerShape(10.dp)
+                    shape = RoundedCornerShape(14.dp)
                 )
 
-                // Sort row
+                // Combined Sort & Remember strip
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = stringResource(R.string.sort_by),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Row(
+                        modifier = Modifier
+                            .clickable(onClick = { rememberChoice.value = !rememberChoice.value })
+                            .padding(end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = rememberChoice.value,
+                            onCheckedChange = { rememberChoice.value = it },
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Space(4.dp)
+                        Text(
+                            text = stringResource(id = R.string.remember_this_choice),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
 
                     var showSortMenu by remember { mutableStateOf(false) }
                     Box {
@@ -314,58 +334,32 @@ fun OpenWithAppListDialog(
                             )
                         }
 
-                        DropdownMenu(
+                        DropdownMenuPopup(
                             expanded = showSortMenu,
                             onDismissRequest = { showSortMenu = false }
                         ) {
-                            DropdownMenuItem(
-                                text = { Text("Recent") },
-                                onClick = {
-                                    sortOption = OpenWithSort.RECENT
-                                    showSortMenu = false
-                                },
-                                trailingIcon = {
-                                    if (sortOption == OpenWithSort.RECENT) {
-                                        Icon(Icons.Rounded.Check, contentDescription = null)
-                                    }
-                                }
+                            val sortOptions = listOf(
+                                OpenWithSort.RECENT to "Recent",
+                                OpenWithSort.NAME_ASC to stringResource(R.string.name_a_z),
+                                OpenWithSort.NAME_DESC to "Name (Z-A)",
+                                OpenWithSort.PACKAGE to stringResource(R.string.package_name)
                             )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.name_a_z)) },
-                                onClick = {
-                                    sortOption = OpenWithSort.NAME_ASC
-                                    showSortMenu = false
-                                },
-                                trailingIcon = {
-                                    if (sortOption == OpenWithSort.NAME_ASC) {
-                                        Icon(Icons.Rounded.Check, contentDescription = null)
-                                    }
+                            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                                sortOptions.forEachIndexed { idx, (opt, label) ->
+                                    SelectableDropdownMenuItem(
+                                        selected = sortOption == opt,
+                                        shapes = MenuDefaults.itemShape(idx, sortOptions.size),
+                                        text = { Text(label) },
+                                        onClick = {
+                                            sortOption = opt
+                                            showSortMenu = false
+                                        },
+                                        leadingIcon = if (sortOption == opt) {
+                                            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                                        } else null
+                                    )
                                 }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Name (Z-A)") },
-                                onClick = {
-                                    sortOption = OpenWithSort.NAME_DESC
-                                    showSortMenu = false
-                                },
-                                trailingIcon = {
-                                    if (sortOption == OpenWithSort.NAME_DESC) {
-                                        Icon(Icons.Rounded.Check, contentDescription = null)
-                                    }
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.package_name)) },
-                                onClick = {
-                                    sortOption = OpenWithSort.PACKAGE
-                                    showSortMenu = false
-                                },
-                                trailingIcon = {
-                                    if (sortOption == OpenWithSort.PACKAGE) {
-                                        Icon(Icons.Rounded.Check, contentDescription = null)
-                                    }
-                                }
-                            )
+                            }
                         }
                     }
                 }
@@ -373,7 +367,7 @@ fun OpenWithAppListDialog(
                 AnimatedVisibility(
                     visible = loading.value
                 ) {
-                    LinearProgressIndicator(
+                    LinearWavyProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
@@ -397,8 +391,8 @@ fun OpenWithAppListDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer
                     ) {
                         Row(
                             modifier = Modifier
@@ -455,43 +449,36 @@ fun OpenWithAppListDialog(
                     }
                 }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(
-                            onClick = { rememberChoice.value = !rememberChoice.value }
-                        )
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(
-                        checked = rememberChoice.value,
-                        onCheckedChange = { rememberChoice.value = it }
-                    )
-                    Space(8.dp)
-                    Text(
-                        text = stringResource(id = R.string.remember_this_choice),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                val showHeaders = sortOption == OpenWithSort.RECENT && searchQuery.isBlank()
+                val recentCount = remember(filteredAndSortedApps, recentKeys, showHeaders) {
+                    if (showHeaders) filteredAndSortedApps.count { (it.packageName + "/" + it.name) in recentKeys } else 0
                 }
+                val otherCount = filteredAndSortedApps.size - recentCount
 
-                LazyColumn {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 4.dp,
+                        bottom = 16.dp
+                    )
+                ) {
                     itemsIndexed(filteredAndSortedApps, key = { _, item -> item.id }) { index, item ->
                         val itemKey = item.packageName + "/" + item.name
                         val isRecent = itemKey in recentKeys
                         val isDefault = currentDefault?.let {
                             it.packageName == item.packageName && it.className == item.name
                         } == true
-                        val showHeaders = sortOption == OpenWithSort.RECENT && searchQuery.isBlank()
 
                         if (showHeaders && index == 0 && isRecent) {
                             Text(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                    .padding(horizontal = 4.dp, vertical = 6.dp),
                                 text = "Recent",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.labelLargeEmphasized,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -499,31 +486,33 @@ fun OpenWithAppListDialog(
                         val prevIsRecent = filteredAndSortedApps.getOrNull(index - 1)
                             ?.let { (it.packageName + "/" + it.name) in recentKeys } == true
                         if (showHeaders && !isRecent && index > 0 && prevIsRecent) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(
-                                    horizontal = 16.dp,
-                                    vertical = 4.dp
-                                )
-                            )
                             Text(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                    .padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 6.dp),
                                 text = "All apps",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.labelLargeEmphasized,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+
+                        val sectionIndex = if (showHeaders && !isRecent) index - recentCount else index
+                        val sectionCount = if (showHeaders) {
+                            if (isRecent) recentCount else otherCount
+                        } else {
+                            filteredAndSortedApps.size
+                        }
+                        val rowShape = segmentedCardShape(sectionIndex, sectionCount)
 
                         var showOptionsMenu by remember(item.id) {
                             mutableStateOf(false)
                         }
 
-                        Column(
-                            Modifier
+                        Surface(
+                            modifier = Modifier
                                 .fillMaxWidth()
                                 .animateItem()
+                                .clipSegmented(rowShape)
                                 .combinedClickable(
                                     onClick = {
                                         if (rememberChoice.value) {
@@ -548,9 +537,10 @@ fun OpenWithAppListDialog(
                                     onLongClick = {
                                         showOptionsMenu = true
                                     }
-                                )
+                                ),
+                            shape = rowShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
                         ) {
-                            Space(size = 4.dp)
                             ItemRow(
                                 title = item.label,
                                 subtitle = if (isDefault) "${item.name} • ${stringResource(R.string.default_tag)}" else item.name,
@@ -564,49 +554,48 @@ fun OpenWithAppListDialog(
                                 }
                             )
 
-                            Space(size = 4.dp)
-
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 56.dp),
-                                thickness = 0.5.dp
-                            )
-
-                            DropdownMenu(
+                            DropdownMenuPopup(
                                 expanded = showOptionsMenu,
                                 onDismissRequest = { showOptionsMenu = false }
                             ) {
-                                if (isDefault) {
-                                    DropdownMenuItem(
-                                        text = { Text(text = stringResource(R.string.remove_default_opening_method)) },
-                                        onClick = {
-                                            globalClass.preferencesManager.clearDefaultOpeningMethod(extension)
-                                            globalClass.showMsg(context.getString(R.string.default_cleared_for, extension))
-                                            showOptionsMenu = false
-                                        }
-                                    )
-                                } else {
-                                    DropdownMenuItem(
-                                        text = { Text(text = stringResource(R.string.set_as_default_for_this_type)) },
-                                        onClick = {
-                                            globalClass.preferencesManager.setDefaultOpeningMethod(
-                                                extension = extension,
-                                                packageName = item.packageName,
-                                                className = item.name
-                                            )
-                                            globalClass.preferencesManager.recordOpenWith(
-                                                extension = extension,
-                                                packageName = item.packageName,
-                                                className = item.name
-                                            )
-                                            contentHolder.openFileWithPackage(
-                                                context,
-                                                item.packageName,
-                                                item.name
-                                            )
-                                            showOptionsMenu = false
-                                            onDismissRequest()
-                                        }
-                                    )
+                                DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
+                                    if (isDefault) {
+                                        SelectableDropdownMenuItem(
+                                            selected = false,
+                                            shapes = MenuDefaults.itemShape(0, 1),
+                                            text = { Text(text = stringResource(R.string.remove_default_opening_method)) },
+                                            onClick = {
+                                                globalClass.preferencesManager.clearDefaultOpeningMethod(extension)
+                                                globalClass.showMsg(context.getString(R.string.default_cleared_for, extension))
+                                                showOptionsMenu = false
+                                            }
+                                        )
+                                    } else {
+                                        SelectableDropdownMenuItem(
+                                            selected = false,
+                                            shapes = MenuDefaults.itemShape(0, 1),
+                                            text = { Text(text = stringResource(R.string.set_as_default_for_this_type)) },
+                                            onClick = {
+                                                globalClass.preferencesManager.setDefaultOpeningMethod(
+                                                    extension = extension,
+                                                    packageName = item.packageName,
+                                                    className = item.name
+                                                )
+                                                globalClass.preferencesManager.recordOpenWith(
+                                                    extension = extension,
+                                                    packageName = item.packageName,
+                                                    className = item.name
+                                                )
+                                                contentHolder.openFileWithPackage(
+                                                    context,
+                                                    item.packageName,
+                                                    item.name
+                                                )
+                                                showOptionsMenu = false
+                                                onDismissRequest()
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }

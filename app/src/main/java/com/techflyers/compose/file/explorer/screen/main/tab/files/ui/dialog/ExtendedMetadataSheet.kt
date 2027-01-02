@@ -16,17 +16,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -52,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.common.copyToClipboard
 import com.techflyers.compose.file.explorer.common.showMsg
+import com.techflyers.compose.file.explorer.common.ui.SheetTitle
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.ContentHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.provider.ExtendedMetadataProvider
 import com.techflyers.compose.file.explorer.screen.main.tab.files.provider.MetadataField
@@ -126,7 +130,7 @@ fun ExtendedMetadataSheet(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ExtendedMetadataSheetContent(
     title: String,
@@ -179,14 +183,12 @@ private fun ExtendedMetadataSheetContent(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.extended_metadata),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                    SheetTitle(text = stringResource(R.string.extended_metadata))
                     Text(
                         text = if (totalFieldsCount > 0) "$title • $totalFieldsCount properties" else title,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFeatureSettings = "tnum"
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -209,7 +211,8 @@ private fun ExtendedMetadataSheetContent(
                             }.trim()
                             fullReport.copyToClipboard()
                             showMsg(R.string.copied_to_clipboard)
-                        }
+                        },
+                        shapes = ButtonDefaults.shapes()
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ContentCopy,
@@ -267,7 +270,7 @@ private fun ExtendedMetadataSheetContent(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                            LoadingIndicator(modifier = Modifier.size(40.dp))
                             Text(
                                 text = "Analyzing file structure, streams & checksums…",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -315,9 +318,8 @@ private fun ExtendedMetadataSheetContent(
 @Composable
 private fun MetadataSectionCard(section: MetadataSection) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 2.dp,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -349,13 +351,15 @@ private fun MetadataSectionCard(section: MetadataSection) {
                     )
                 }
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer
                 ) {
                     Text(
                         text = "${section.fields.size}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
@@ -387,7 +391,7 @@ private fun MetadataFieldRow(field: MetadataField) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable {
                 field.value.copyToClipboard()
                 showMsg(R.string.copied_to_clipboard)

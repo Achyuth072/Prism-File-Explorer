@@ -1,18 +1,19 @@
 package com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Label
@@ -34,14 +35,13 @@ import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.ViewModule
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -49,20 +49,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
 import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.common.ui.BottomSheetDialog
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSliderRow
+import com.techflyers.compose.file.explorer.common.ui.SegmentedPicker
+import com.techflyers.compose.file.explorer.common.ui.SheetTitle
 import com.techflyers.compose.file.explorer.common.ui.Space
 import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.ApkVersionStyle
@@ -86,7 +88,13 @@ import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.ViewType
 import com.techflyers.compose.file.explorer.screen.preferences.constant.FileItemSize
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class ConfigCategory(val label: String) {
+    LAYOUT("Layout"),
+    STYLE("Style & Badges"),
+    EXTRAS("Extras")
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FileViewConfigDialog(
     show: Boolean,
@@ -124,15 +132,14 @@ fun FileViewConfigDialog(
     var columnSliderValue by remember {
         mutableFloatStateOf(workingConfig.effectiveColumnCount().toFloat())
     }
-    var resetNonce by remember { mutableIntStateOf(0) }
+    var selectedCategory by remember { mutableStateOf(ConfigCategory.LAYOUT) }
     val scrollState = rememberScrollState()
 
-    var layoutExpanded by remember { mutableStateOf(true) }
     var modeBadgesExpanded by remember { mutableStateOf(true) }
-    var modeNamesExpanded by remember { mutableStateOf(true) }
-    var extrasExpanded by remember { mutableStateOf(false) }
+    var modeNamesExpanded by remember { mutableStateOf(false) }
 
     val viewType = workingConfig.effectiveViewType()
+    val motionScheme = MaterialTheme.motionScheme
 
     fun updateConfig(transform: (ViewConfigs) -> ViewConfigs) {
         workingConfig = transform(workingConfig)
@@ -144,8 +151,6 @@ fun FileViewConfigDialog(
             .withViewType(target)
         workingConfig = next
         columnSliderValue = next.effectiveColumnCount().toFloat()
-        modeBadgesExpanded = true
-        modeNamesExpanded = true
     }
 
     fun saveConfigs() {
@@ -186,7 +191,6 @@ fun FileViewConfigDialog(
         )
         workingConfig = normalized
         columnSliderValue = normalized.effectiveColumnCount().toFloat()
-        resetNonce++
     }
 
     fun resetToDefaults() {
@@ -214,6 +218,11 @@ fun FileViewConfigDialog(
         }
     }
 
+    val listLabel = stringResource(R.string.list_view)
+    val gridLabel = stringResource(R.string.grid_view)
+    val galleryLabel = stringResource(R.string.gallery_mode)
+    val viewTypes = remember { listOf(ViewType.LIST, ViewType.GRID, ViewType.GALLERY, ViewType.DETAILED) }
+
     BottomSheetDialog(
         swipeDownDismissTopFraction = 0.6f,
         canSwipeDownDismiss = { !scrollState.canScrollBackward },
@@ -224,234 +233,234 @@ fun FileViewConfigDialog(
     ) {
         Column(
             modifier = Modifier
+                .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 20.dp)
-                .verticalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Header
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            // Sticky pinned header, mode switcher, live preview & category tabs
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ViewModule,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Space(8.dp)
-                    Text(
+                    SheetTitle(
                         text = stringResource(R.string.view_configuration),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Medium
+                        modifier = Modifier.weight(1f)
                     )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FilterChip(
+                            selected = applyToThisPathOnly,
+                            onClick = { applyToThisPathOnly = !applyToThisPathOnly },
+                            label = {
+                                Text(
+                                    text = if (applyToThisPathOnly) "This folder" else "All folders",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Folder,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        )
+                        TextButton(onClick = { resetToDefaults() }) {
+                            Icon(
+                                imageVector = Icons.Rounded.RestartAlt,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Space(4.dp)
+                            Text(text = "Reset")
+                        }
+                    }
                 }
-                TextButton(onClick = { resetToDefaults() }) {
-                    Text(text = "Reset")
-                }
-            }
 
-            // Scope toggle
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                SwitchSettingItem(
-                    icon = Icons.Rounded.Folder,
-                    title = stringResource(R.string.apply_to_this_folder_only),
-                    checked = applyToThisPathOnly,
-                    onCheckedChange = { applyToThisPathOnly = it }
+                // Single-row M3E connected display mode selector
+                SegmentedPicker(
+                    items = viewTypes,
+                    selected = viewType,
+                    onSelect = { switchViewType(it) },
+                    label = { type ->
+                        when (type) {
+                            ViewType.LIST -> listLabel
+                            ViewType.GRID -> gridLabel
+                            ViewType.GALLERY -> galleryLabel
+                            ViewType.DETAILED -> "Detailed"
+                        }
+                    },
+                    icon = { type ->
+                        when (type) {
+                            ViewType.LIST -> Icons.AutoMirrored.Rounded.ViewList
+                            ViewType.GRID -> Icons.Rounded.GridView
+                            ViewType.GALLERY -> Icons.Rounded.Image
+                            ViewType.DETAILED -> Icons.Rounded.ViewModule
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                )
+
+                // Pinned live mini-preview
+                DisplayModeLivePreview(configs = workingConfig)
+
+                // Category tabs
+                SegmentedPicker(
+                    items = ConfigCategory.entries,
+                    selected = selectedCategory,
+                    onSelect = { selectedCategory = it },
+                    label = { it.label },
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                )
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                 )
             }
 
-            // Compact 2x2 Display Mode selector
+            // Scrollable focused category panel
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .weight(1f, fill = false)
+                    .verticalScroll(scrollState)
+                    .padding(top = 12.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ModeTileButton(
-                        icon = Icons.AutoMirrored.Rounded.ViewList,
-                        text = stringResource(R.string.list_view),
-                        selected = viewType == ViewType.LIST,
-                        onClick = { switchViewType(ViewType.LIST) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModeTileButton(
-                        icon = Icons.Rounded.GridView,
-                        text = stringResource(R.string.grid_view),
-                        selected = viewType == ViewType.GRID,
-                        onClick = { switchViewType(ViewType.GRID) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ModeTileButton(
-                        icon = Icons.Rounded.Image,
-                        text = stringResource(R.string.gallery_mode),
-                        selected = viewType == ViewType.GALLERY,
-                        onClick = { switchViewType(ViewType.GALLERY) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ModeTileButton(
-                        icon = Icons.Rounded.ViewModule,
-                        text = "Detailed",
-                        selected = viewType == ViewType.DETAILED,
-                        onClick = { switchViewType(ViewType.DETAILED) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            // Live mini-preview
-            DisplayModeLivePreview(configs = workingConfig)
-
-            // Layout & Sizing
-            CollapsibleConfigSection(
-                title = "Layout & sizing",
-                subtitle = "${columnSliderValue.roundToInt()} cols • ${workingConfig.itemSpacing.label} • ${workingConfig.thumbnailCornerStyle.label} corners",
-                expanded = layoutExpanded,
-                onToggle = { layoutExpanded = !layoutExpanded }
-            ) {
-                val isGridOrGallery = viewType == ViewType.GRID || viewType == ViewType.GALLERY
-                val minCols = 1f
-                val maxCols = when (viewType) {
-                    ViewType.GRID, ViewType.GALLERY -> 8f
-                    ViewType.DETAILED -> 3f
-                    ViewType.LIST -> 5f
-                }
-                val sliderSteps = (maxCols - minCols).toInt() - 1
-
-                Text(
-                    text = if (isGridOrGallery) stringResource(
-                        R.string.cell_count,
-                        columnSliderValue.roundToInt()
-                    ) else stringResource(R.string.column_count, columnSliderValue.roundToInt()),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(minCols.toInt().toString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Space(8.dp)
-                    val columnSliderState = remember(viewType, resetNonce) {
-                        SliderState(columnSliderValue.coerceIn(minCols, maxCols), sliderSteps, minCols..maxCols)
-                    }
-                    Slider(
-                        state = columnSliderState,
-                        onValueChange = {
-                            columnSliderState.value = it
-                            columnSliderValue = it
-                            workingConfig = workingConfig.withColumnCountForCurrentMode(it.roundToInt())
-                        },
-                        modifier = Modifier.weight(1f),
-                        thumb = { SliderThumbDot(it) },
-                        track = { SliderDefaults.Track(sliderState = it, thumbTrackGapSize = 0.dp) }
-                    )
-                    Space(8.dp)
-                    Text(maxCols.toInt().toString(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-
-                Text(
-                    text = if (isGridOrGallery && workingConfig.cropThumbnails) {
-                        stringResource(R.string.font_size)
-                    } else {
-                        stringResource(R.string.item_size)
+                AnimatedContent(
+                    targetState = selectedCategory,
+                    transitionSpec = {
+                        fadeIn(motionScheme.fastEffectsSpec()) togetherWith fadeOut(motionScheme.fastEffectsSpec())
                     },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium
-                )
-                val itemSizeSliderState = remember(resetNonce) {
-                    SliderState(workingConfig.itemSize.toFloat().coerceIn(0f, 4f), 3, 0f..4f)
-                }
-                Slider(
-                    state = itemSizeSliderState,
-                    onValueChange = {
-                        itemSizeSliderState.value = it
-                        updateConfig { c -> c.copy(itemSize = it.roundToInt()) }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    thumb = { SliderThumbDot(it) },
-                    track = { SliderDefaults.Track(sliderState = it, thumbTrackGapSize = 0.dp) }
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(stringResource(R.string.small), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(R.string.large), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                    label = "viewConfigCategory"
+                ) { category ->
+                    when (category) {
+                        ConfigCategory.LAYOUT -> {
+                            val isGridOrGallery = viewType == ViewType.GRID || viewType == ViewType.GALLERY
+                            val minCols = 1f
+                            val maxCols = when (viewType) {
+                                ViewType.GRID, ViewType.GALLERY -> 8f
+                                ViewType.DETAILED -> 3f
+                                ViewType.LIST -> 5f
+                            }
+                            val sliderSteps = (maxCols - minCols).toInt() - 1
+                            val itemSizeLabel = when (workingConfig.itemSize.coerceIn(0, 4)) {
+                                0 -> stringResource(R.string.small)
+                                1 -> "Compact"
+                                2 -> "Medium"
+                                3 -> "Comfortable"
+                                else -> stringResource(R.string.large)
+                            }
 
-                if (isGridOrGallery) {
-                    OptionChipRow(
-                        label = "Tile shape",
-                        options = TileAspectRatio.entries,
-                        selected = if (viewType == ViewType.GALLERY) workingConfig.galleryAspectRatio else workingConfig.gridAspectRatio,
-                        optionLabel = { it.label },
-                        onSelected = { ratio ->
-                            updateConfig { c ->
-                                if (viewType == ViewType.GALLERY) c.copy(galleryAspectRatio = ratio)
-                                else c.copy(gridAspectRatio = ratio)
+                            ConfigSectionCard {
+                                ExpressiveSliderRow(
+                                    label = if (isGridOrGallery) {
+                                        stringResource(R.string.cell_count, columnSliderValue.roundToInt())
+                                    } else {
+                                        stringResource(R.string.column_count, columnSliderValue.roundToInt())
+                                    },
+                                    value = columnSliderValue.coerceIn(minCols, maxCols),
+                                    onValueChange = {
+                                        val snapped = it.roundToInt().toFloat().coerceIn(minCols, maxCols)
+                                        columnSliderValue = snapped
+                                        workingConfig = workingConfig.withColumnCountForCurrentMode(snapped.roundToInt())
+                                    },
+                                    valueRange = minCols..maxCols,
+                                    valueLabel = columnSliderValue.roundToInt().toString(),
+                                    steps = sliderSteps,
+                                    stepSize = 1f,
+                                    showSteppers = true
+                                )
+
+                                ExpressiveSliderRow(
+                                    label = if (isGridOrGallery && workingConfig.cropThumbnails) {
+                                        stringResource(R.string.font_size)
+                                    } else {
+                                        stringResource(R.string.item_size)
+                                    },
+                                    value = workingConfig.itemSize.toFloat().coerceIn(0f, 4f),
+                                    onValueChange = { v ->
+                                        updateConfig { c -> c.copy(itemSize = v.roundToInt().coerceIn(0, 4)) }
+                                    },
+                                    valueRange = 0f..4f,
+                                    valueLabel = itemSizeLabel,
+                                    steps = 3,
+                                    stepSize = 1f,
+                                    showSteppers = true
+                                )
+
+                                if (isGridOrGallery) {
+                                    OptionChipRow(
+                                        label = "Tile shape",
+                                        options = TileAspectRatio.entries,
+                                        selected = if (viewType == ViewType.GALLERY) workingConfig.galleryAspectRatio else workingConfig.gridAspectRatio,
+                                        optionLabel = { it.label },
+                                        onSelected = { ratio ->
+                                            updateConfig { c ->
+                                                if (viewType == ViewType.GALLERY) c.copy(galleryAspectRatio = ratio)
+                                                else c.copy(gridAspectRatio = ratio)
+                                            }
+                                        }
+                                    )
+                                }
+
+                                OptionChipRow(
+                                    label = "Spacing",
+                                    options = ItemSpacing.entries,
+                                    selected = workingConfig.itemSpacing,
+                                    optionLabel = { it.label },
+                                    onSelected = { spacing -> updateConfig { it.copy(itemSpacing = spacing) } }
+                                )
+
+                                OptionChipRow(
+                                    label = "Thumbnail corners",
+                                    options = ThumbnailCornerStyle.entries,
+                                    selected = workingConfig.thumbnailCornerStyle,
+                                    optionLabel = { it.label },
+                                    onSelected = { corners -> updateConfig { it.copy(thumbnailCornerStyle = corners) } }
+                                )
+
+                                if (viewType == ViewType.GALLERY) {
+                                    PercentSliderRow(
+                                        label = "File & APK icon size",
+                                        percent = workingConfig.galleryIconSizePercent,
+                                        minPercent = 28,
+                                        maxPercent = 75,
+                                        onChanged = { v -> updateConfig { it.copy(galleryIconSizePercent = v) } }
+                                    )
+                                }
+
+                                InlineSwitchRow(
+                                    icon = Icons.Rounded.CropFree,
+                                    title = stringResource(R.string.crop_in_thumbnails),
+                                    checked = workingConfig.cropThumbnails,
+                                    onCheckedChange = { checked -> updateConfig { it.copy(cropThumbnails = checked) } }
+                                )
                             }
                         }
-                    )
-                }
 
-                OptionChipRow(
-                    label = "Spacing",
-                    options = ItemSpacing.entries,
-                    selected = workingConfig.itemSpacing,
-                    optionLabel = { it.label },
-                    onSelected = { spacing -> updateConfig { it.copy(itemSpacing = spacing) } }
-                )
-
-                OptionChipRow(
-                    label = "Thumbnail corners",
-                    options = ThumbnailCornerStyle.entries,
-                    selected = workingConfig.thumbnailCornerStyle,
-                    optionLabel = { it.label },
-                    onSelected = { corners -> updateConfig { it.copy(thumbnailCornerStyle = corners) } }
-                )
-
-                if (viewType == ViewType.GALLERY) {
-                    PercentSliderRow(
-                        label = "File & APK icon size",
-                        percent = workingConfig.galleryIconSizePercent,
-                        minPercent = 28,
-                        maxPercent = 75,
-                        onChanged = { v -> updateConfig { it.copy(galleryIconSizePercent = v) } }
-                    )
-                }
-
-                InlineSwitchRow(
-                    icon = Icons.Rounded.CropFree,
-                    title = stringResource(R.string.crop_in_thumbnails),
-                    checked = workingConfig.cropThumbnails,
-                    onCheckedChange = { checked -> updateConfig { it.copy(cropThumbnails = checked) } }
-                )
-            }
-
-            // Mode-specific sections
-            when (viewType) {
+                        ConfigCategory.STYLE -> {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                when (viewType) {
                 ViewType.GALLERY -> {
                     CollapsibleConfigSection(
                         title = "Gallery badges",
@@ -848,19 +857,17 @@ fun FileViewConfigDialog(
                             onCheckedChange = { v -> updateConfig { it.copy(detailedShowTextSnippet = v) } }
                         )
                         if (workingConfig.detailedShowTextSnippet) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = "Preview lines: ${workingConfig.detailedTextSnippetLines.coerceIn(1, 3)}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Slider(
-                                    value = workingConfig.detailedTextSnippetLines.coerceIn(1, 3).toFloat(),
-                                    onValueChange = { v -> updateConfig { it.copy(detailedTextSnippetLines = v.roundToInt().coerceIn(1, 3)) } },
-                                    valueRange = 1f..3f,
-                                    steps = 1
-                                )
-                            }
+                            val snippetLines = workingConfig.detailedTextSnippetLines.coerceIn(1, 3)
+                            ExpressiveSliderRow(
+                                label = "Preview lines",
+                                value = snippetLines.toFloat(),
+                                onValueChange = { v -> updateConfig { it.copy(detailedTextSnippetLines = v.roundToInt().coerceIn(1, 3)) } },
+                                valueRange = 1f..3f,
+                                valueLabel = snippetLines.toString(),
+                                steps = 1,
+                                stepSize = 1f,
+                                showSteppers = true
+                            )
                         }
                         OptionChipRow(
                             label = "Right-end badge",
@@ -925,123 +932,87 @@ fun FileViewConfigDialog(
                         }
                     }
                 }
-            }
+                                }
+                            }
+                        }
 
-            // Shared indicators & extras (collapsed by default)
-            CollapsibleConfigSection(
-                title = "Indicators & extras",
-                subtitle = "Dates, pins, hidden icons, source badges & size tint",
-                expanded = extrasExpanded,
-                onToggle = { extrasExpanded = !extrasExpanded }
-            ) {
-                OptionChipRow(
-                    label = "Date format",
-                    options = DateDisplayStyle.entries,
-                    selected = workingConfig.dateDisplayStyle,
-                    optionLabel = { it.label },
-                    onSelected = { v -> updateConfig { it.copy(dateDisplayStyle = v) } }
-                )
-                InlineSwitchRow(
-                    icon = Icons.Rounded.PushPin,
-                    title = "Show pinned icon",
-                    checked = workingConfig.showPinIndicator,
-                    onCheckedChange = { v -> updateConfig { it.copy(showPinIndicator = v) } }
-                )
-                InlineSwitchRow(
-                    icon = Icons.Rounded.VisibilityOff,
-                    title = "Show manually hidden indicator",
-                    checked = workingConfig.showHiddenIndicator,
-                    onCheckedChange = { v -> updateConfig { it.copy(showHiddenIndicator = v) } }
-                )
-                InlineSwitchRow(
-                    icon = Icons.Rounded.Lock,
-                    title = "Show lock & symlink badges",
-                    checked = workingConfig.showLockAndSymlinkBadges,
-                    onCheckedChange = { v -> updateConfig { it.copy(showLockAndSymlinkBadges = v) } }
-                )
-                InlineSwitchRow(
-                    icon = Icons.Rounded.Folder,
-                    title = "Show source folder badges (Recents/Categories)",
-                    checked = workingConfig.showSourceFolderBadges,
-                    onCheckedChange = { v -> updateConfig { it.copy(showSourceFolderBadges = v) } }
-                )
-                InlineSwitchRow(
-                    icon = Icons.Rounded.Palette,
-                    title = "Show file size tint bar",
-                    checked = workingConfig.showSizeTint,
-                    onCheckedChange = { v -> updateConfig { it.copy(showSizeTint = v) } }
-                )
+                        ConfigCategory.EXTRAS -> {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                ConfigSectionCard {
+                                    InlineSwitchRow(
+                                        icon = Icons.Rounded.Folder,
+                                        title = stringResource(R.string.apply_to_this_folder_only),
+                                        checked = applyToThisPathOnly,
+                                        onCheckedChange = { applyToThisPathOnly = it }
+                                    )
+                                }
+
+                                ConfigSectionCard {
+                                    OptionChipRow(
+                                        label = "Date format",
+                                        options = DateDisplayStyle.entries,
+                                        selected = workingConfig.dateDisplayStyle,
+                                        optionLabel = { it.label },
+                                        onSelected = { v -> updateConfig { it.copy(dateDisplayStyle = v) } }
+                                    )
+                                    InlineSwitchRow(
+                                        icon = Icons.Rounded.PushPin,
+                                        title = "Show pinned icon",
+                                        checked = workingConfig.showPinIndicator,
+                                        onCheckedChange = { v -> updateConfig { it.copy(showPinIndicator = v) } }
+                                    )
+                                    InlineSwitchRow(
+                                        icon = Icons.Rounded.VisibilityOff,
+                                        title = "Show manually hidden indicator",
+                                        checked = workingConfig.showHiddenIndicator,
+                                        onCheckedChange = { v -> updateConfig { it.copy(showHiddenIndicator = v) } }
+                                    )
+                                    InlineSwitchRow(
+                                        icon = Icons.Rounded.Lock,
+                                        title = "Show lock & symlink badges",
+                                        checked = workingConfig.showLockAndSymlinkBadges,
+                                        onCheckedChange = { v -> updateConfig { it.copy(showLockAndSymlinkBadges = v) } }
+                                    )
+                                    InlineSwitchRow(
+                                        icon = Icons.Rounded.Folder,
+                                        title = "Show source folder badges (Recents/Categories)",
+                                        checked = workingConfig.showSourceFolderBadges,
+                                        onCheckedChange = { v -> updateConfig { it.copy(showSourceFolderBadges = v) } }
+                                    )
+                                    InlineSwitchRow(
+                                        icon = Icons.Rounded.Palette,
+                                        title = "Show file size tint bar",
+                                        checked = workingConfig.showSizeTint,
+                                        onCheckedChange = { v -> updateConfig { it.copy(showSizeTint = v) } }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ModeTileButton(
-    icon: ImageVector,
-    text: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun ConfigSectionCard(
+    content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(
-        modifier = modifier
-            .selectable(
-                selected = selected,
-                onClick = onClick,
-                role = Role.RadioButton
-            ),
-        color = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
-        },
-        shape = RoundedCornerShape(12.dp)
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = if (selected) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SliderThumbDot(state: SliderState) {
-    Box(
-        modifier = Modifier
-            .padding(start = if (state.value == 0f) 6.dp else 0.dp)
-            .size(16.dp)
-            .background(MaterialTheme.colorScheme.primary, CircleShape)
-    ) {
-        Box(
+        Column(
             modifier = Modifier
-                .size(SliderDefaults.TickSize)
-                .align(Alignment.Center)
-                .background(MaterialTheme.colorScheme.surface, CircleShape)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content
         )
     }
 }
@@ -1051,37 +1022,25 @@ private fun FilenameWrapSlider(
     filenameMaxLines: Int,
     onChanged: (Int) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        val sliderStep = if (filenameMaxLines >= 6) 6 else filenameMaxLines.coerceIn(1, 5)
-        Text(
-            text = when {
-                filenameMaxLines <= 1 ->
-                    stringResource(R.string.filename_wrap_lines) + ": " + stringResource(R.string.filename_wrap_lines_off)
-                filenameMaxLines >= 6 ->
-                    stringResource(R.string.filename_wrap_lines) + ": " + stringResource(R.string.unlimited)
-                else ->
-                    stringResource(R.string.filename_wrap_lines) + ": " + stringResource(R.string.filename_wrap_lines_n, filenameMaxLines)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("1", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Space(8.dp)
-            Slider(
-                value = sliderStep.toFloat(),
-                onValueChange = {
-                    val v = it.roundToInt().coerceIn(1, 6)
-                    onChanged(if (v == 6) Int.MAX_VALUE else v)
-                },
-                valueRange = 1f..6f,
-                steps = 4,
-                modifier = Modifier.weight(1f)
-            )
-            Space(8.dp)
-            Text("∞", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    val sliderStep = if (filenameMaxLines >= 6) 6 else filenameMaxLines.coerceIn(1, 5)
+    val valueLabel = when {
+        filenameMaxLines <= 1 -> stringResource(R.string.filename_wrap_lines_off)
+        filenameMaxLines >= 6 -> stringResource(R.string.unlimited)
+        else -> stringResource(R.string.filename_wrap_lines_n, filenameMaxLines)
     }
+    ExpressiveSliderRow(
+        label = stringResource(R.string.filename_wrap_lines),
+        value = sliderStep.toFloat(),
+        onValueChange = {
+            val v = it.roundToInt().coerceIn(1, 6)
+            onChanged(if (v == 6) Int.MAX_VALUE else v)
+        },
+        valueRange = 1f..6f,
+        valueLabel = valueLabel,
+        steps = 4,
+        stepSize = 1f,
+        showSteppers = true
+    )
 }
 
 @Composable
@@ -1093,20 +1052,15 @@ private fun PercentSliderRow(
     onChanged: (Int) -> Unit
 ) {
     val clamped = percent.coerceIn(minPercent, maxPercent)
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Text("$clamped%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Slider(
-            value = clamped.toFloat(),
-            onValueChange = { onChanged(it.roundToInt().coerceIn(minPercent, maxPercent)) },
-            valueRange = minPercent.toFloat()..maxPercent.toFloat()
-        )
-    }
+    ExpressiveSliderRow(
+        label = label,
+        value = clamped.toFloat(),
+        onValueChange = { onChanged(it.roundToInt().coerceIn(minPercent, maxPercent)) },
+        valueRange = minPercent.toFloat()..maxPercent.toFloat(),
+        valueLabel = "$clamped%",
+        stepSize = 5f,
+        showSteppers = true
+    )
 }
 
 @Composable
@@ -1119,7 +1073,13 @@ private fun InlineSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 2.dp),
+            .clip(MaterialTheme.shapes.medium)
+            .toggleable(
+                value = checked,
+                onValueChange = onCheckedChange,
+                role = Role.Switch
+            )
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1137,7 +1097,7 @@ private fun InlineSwitchRow(
         )
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange
+            onCheckedChange = null
         )
     }
 }
@@ -1149,50 +1109,6 @@ private fun ResetModeOptionsButton(label: String, onClick: () -> Unit) {
             Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
             Space(4.dp)
             Text(label)
-        }
-    }
-}
-
-@Composable
-private fun SwitchSettingItem(
-    icon: ImageVector,
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        onClick = { onCheckedChange(!checked) },
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurface
-            )
-
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange
-            )
         }
     }
 }

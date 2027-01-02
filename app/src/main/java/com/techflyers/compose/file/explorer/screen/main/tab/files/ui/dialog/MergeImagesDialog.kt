@@ -1,5 +1,9 @@
 package com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog
 
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSliderRow
+
+import com.techflyers.compose.file.explorer.common.ui.SegmentedPicker
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -16,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
 import sh.calvin.reorderable.ReorderableItem
@@ -25,11 +30,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.techflyers.compose.file.explorer.BuildConfig
 import com.techflyers.compose.file.explorer.common.ui.FilenameExtensionInput
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.ContentHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.LocalFileHolder
@@ -42,6 +49,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MergeImagesDialog(
     show: Boolean,
@@ -184,7 +192,9 @@ fun MergeImagesDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text("Merge Selected Images") },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text("Merge Selected Images", style = MaterialTheme.typography.titleLargeEmphasized) },
         text = {
             Column(
                 modifier = Modifier
@@ -198,48 +208,24 @@ fun MergeImagesDialog(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Column(modifier = Modifier.selectableGroup()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = !isHorizontal,
-                                onClick = { isHorizontal = false },
-                                role = Role.RadioButton
-                            )
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = !isHorizontal, onClick = null)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text("Stitch Vertically (Stack Top-to-Bottom)")
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = isHorizontal,
-                                onClick = { isHorizontal = true },
-                                role = Role.RadioButton
-                            )
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = isHorizontal, onClick = null)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text("Stitch Horizontally (Stack Left-to-Right)")
-                    }
-                }
+                SegmentedPicker(
+                    items = listOf(false, true),
+                    selected = isHorizontal,
+                    onSelect = { isHorizontal = it },
+                    label = { horizontal -> if (horizontal) "Horizontal" else "Vertical" },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
                     text = "Image Order (${orderedFiles.size} images):",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
                     fontWeight = FontWeight.SemiBold
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 val listState = rememberLazyListState()
                 val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
                     val list = orderedFiles.toMutableList()
@@ -252,38 +238,50 @@ fun MergeImagesDialog(
                     state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 240.dp)
+                        .heightIn(max = 240.dp),
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                 ) {
                     itemsIndexed(orderedFiles, key = { _, fileHolder -> fileHolder.uniquePath }) { index, fileHolder ->
                         ReorderableItem(reorderableState, key = fileHolder.uniquePath) { isDragging ->
-                            Row(
+                            val rowShape = segmentedCardShape(index, orderedFiles.size, outerRadius = 16.dp, innerRadius = 4.dp)
+                            Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .clipSegmented(rowShape),
+                                shape = rowShape,
+                                color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DragHandle,
-                                    contentDescription = "Reorder",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Row(
                                     modifier = Modifier
-                                        .draggableHandle()
-                                        .padding(end = 6.dp)
-                                        .size(20.dp)
-                                )
-                                Text(
-                                    text = "${index + 1}.",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.width(24.dp)
-                                )
-                                Text(
-                                    text = fileHolder.displayName,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DragHandle,
+                                        contentDescription = "Reorder",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .draggableHandle()
+                                            .padding(end = 6.dp)
+                                            .size(20.dp)
+                                    )
+                                    Text(
+                                        text = "${index + 1}.",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.width(24.dp)
+                                    )
+                                    Text(
+                                        text = fileHolder.displayName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -302,16 +300,15 @@ fun MergeImagesDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Text(
-                    text = "Output Quality: ${quality.toInt()}%",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Slider(
+                ExpressiveSliderRow(
+                    label = "Output Quality",
                     value = quality,
                     onValueChange = { quality = it },
                     valueRange = 10f..100f,
-                    steps = 9
+                    valueLabel = "${quality.toInt()}%",
+                    steps = 9,
+                    stepSize = 10f,
+                    showSteppers = true
                 )
 
                 if (isProcessing) {
@@ -321,7 +318,7 @@ fun MergeImagesDialog(
                         horizontalArrangement = Arrangement.Center,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        LoadingIndicator(modifier = Modifier.size(32.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Text("Stitching canvas bitmaps...")
                     }
@@ -331,7 +328,8 @@ fun MergeImagesDialog(
         confirmButton = {
             Button(
                 onClick = { startMerge() },
-                enabled = !isProcessing && orderedFiles.size >= 2
+                enabled = !isProcessing && orderedFiles.size >= 2,
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text("Merge")
             }
@@ -339,7 +337,8 @@ fun MergeImagesDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismissRequest,
-                enabled = !isProcessing
+                enabled = !isProcessing,
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text("Cancel")
             }

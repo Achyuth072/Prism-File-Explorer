@@ -23,7 +23,11 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +59,7 @@ import com.techflyers.compose.file.explorer.common.ui.autoShowKeyboard
 import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.ZipFileHolder
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ArchivePasswordDialog(
     show: Boolean,
@@ -92,10 +97,19 @@ fun ArchivePasswordDialog(
 
     AlertDialog(
         onDismissRequest = handleCancel,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        },
         title = {
             Text(
                 text = "Password Required",
-                style = MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.titleLargeEmphasized
             )
         },
         text = {
@@ -113,6 +127,7 @@ fun ArchivePasswordDialog(
                     },
                     label = { Text("Password") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     isError = errorText != null,
                     supportingText = errorText?.let { { Text(it, color = MaterialTheme.colorScheme.error) } },
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -130,11 +145,11 @@ fun ArchivePasswordDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = {
                     if (password.isBlank()) {
                         errorText = "Password cannot be empty"
-                        return@TextButton
+                        return@Button
                     }
                     onDismissRequest()
                     android.util.Log.d("ArchivePasswordDialog", "Opening ${archive.displayName} with password")
@@ -142,19 +157,24 @@ fun ArchivePasswordDialog(
                         archive = archive,
                         password = password
                     )
-                }
+                },
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text("Open")
             }
         },
         dismissButton = {
-            TextButton(onClick = handleCancel) {
+            TextButton(
+                onClick = handleCancel,
+                shapes = ButtonDefaults.shapes()
+            ) {
                 Text(stringResource(R.string.cancel))
             }
         }
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ArchiveErrorDialog(
     show: Boolean,
@@ -167,6 +187,8 @@ fun ArchiveErrorDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         icon = {
             Icon(
                 imageVector = Icons.Rounded.ErrorOutline,
@@ -178,7 +200,7 @@ fun ArchiveErrorDialog(
         title = {
             Text(
                 text = "Archive Error",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 fontWeight = FontWeight.SemiBold
             )
         },
@@ -220,7 +242,8 @@ fun ArchiveErrorDialog(
                             onClick = {
                                 diagnosticLog.copyToClipboard()
                                 globalClass.showMsg("Error log copied to clipboard")
-                            }
+                            },
+                            shapes = ButtonDefaults.shapes()
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.ContentCopy,
@@ -236,9 +259,9 @@ fun ArchiveErrorDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 80.dp, max = 220.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                            .padding(10.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .padding(12.dp)
                             .verticalScroll(rememberScrollState())
                             .horizontalScroll(rememberScrollState())
                     ) {
@@ -258,7 +281,10 @@ fun ArchiveErrorDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismissRequest) {
+            Button(
+                onClick = onDismissRequest,
+                shapes = ButtonDefaults.shapes()
+            ) {
                 Text(stringResource(android.R.string.ok))
             }
         }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
@@ -28,6 +29,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.techflyers.compose.file.explorer.common.ui.FilenameExtensionInput
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.ContentHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.LocalFileHolder
@@ -40,6 +44,7 @@ import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MergeAudioDialog(
     show: Boolean,
@@ -78,7 +83,9 @@ fun MergeAudioDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text("Merge Audio Files") },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text("Merge Audio Files", style = MaterialTheme.typography.titleLargeEmphasized) },
         text = {
             Column(
                 modifier = Modifier
@@ -87,7 +94,9 @@ fun MergeAudioDialog(
             ) {
                 Text(
                     text = "Track Order (${orderedFiles.size} tracks):",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
@@ -109,47 +118,59 @@ fun MergeAudioDialog(
                     state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 240.dp)
+                        .heightIn(max = 240.dp),
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                 ) {
                     itemsIndexed(orderedFiles, key = { _, fileHolder -> fileHolder.uniquePath }) { index, fileHolder ->
                         ReorderableItem(reorderableState, key = fileHolder.uniquePath) { isDragging ->
-                            Row(
+                            val rowShape = segmentedCardShape(index, orderedFiles.size, outerRadius = 16.dp, innerRadius = 4.dp)
+                            Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .clipSegmented(rowShape),
+                                shape = rowShape,
+                                color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DragHandle,
-                                    contentDescription = "Reorder",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Row(
                                     modifier = Modifier
-                                        .draggableHandle()
-                                        .padding(end = 6.dp)
-                                        .size(20.dp)
-                                )
-                                Text(
-                                    text = "${index + 1}.",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.width(24.dp)
-                                )
-                                Text(
-                                    text = fileHolder.displayName,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                IconButton(
-                                    onClick = {
-                                        val list = orderedFiles.toMutableList()
-                                        list.removeAt(index)
-                                        orderedFiles = list
-                                    },
-                                    enabled = orderedFiles.size > 2 && !isProcessing
+                                        .fillMaxWidth()
+                                        .padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Remove")
+                                    Icon(
+                                        imageVector = Icons.Rounded.DragHandle,
+                                        contentDescription = "Reorder",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .draggableHandle()
+                                            .padding(end = 6.dp)
+                                            .size(20.dp)
+                                    )
+                                    Text(
+                                        text = "${index + 1}.",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.width(24.dp)
+                                    )
+                                    Text(
+                                        text = fileHolder.displayName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            val list = orderedFiles.toMutableList()
+                                            list.removeAt(index)
+                                            orderedFiles = list
+                                        },
+                                        enabled = orderedFiles.size > 2 && !isProcessing
+                                    ) {
+                                        Icon(Icons.Rounded.Close, contentDescription = "Remove")
+                                    }
                                 }
                             }
                         }
@@ -163,66 +184,49 @@ fun MergeAudioDialog(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Column(modifier = Modifier.selectableGroup()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = selectedFormat == "m4a",
-                                onClick = {
-                                    selectedFormat = "m4a"
-                                    outputName = "${outputName.substringBeforeLast('.')}.m4a"
-                                },
-                                role = Role.RadioButton
-                            )
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = selectedFormat == "m4a", onClick = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("M4A / AAC Container (.m4a)")
+                Spacer(modifier = Modifier.height(6.dp))
+                val formatOptions = remember(allMp3, allWav) {
+                    buildList {
+                        add("m4a" to "M4A / AAC Container (.m4a)")
+                        if (allMp3) add("mp3" to "MP3 Direct Audio (.mp3)")
+                        if (allWav) add("wav" to "Uncompressed WAV (.wav)")
                     }
-
-                    if (allMp3) {
-                        Row(
+                }
+                Column(
+                    modifier = Modifier.selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
+                ) {
+                    formatOptions.forEachIndexed { idx, (fmt, label) ->
+                        val shape = segmentedCardShape(idx, formatOptions.size, outerRadius = 16.dp, innerRadius = 4.dp)
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .selectable(
-                                    selected = selectedFormat == "mp3",
-                                    onClick = {
-                                        selectedFormat = "mp3"
-                                        outputName = "${outputName.substringBeforeLast('.')}.mp3"
-                                    },
-                                    role = Role.RadioButton
-                                )
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .clipSegmented(shape),
+                            shape = shape,
+                            color = if (selectedFormat == fmt) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            }
                         ) {
-                            RadioButton(selected = selectedFormat == "mp3", onClick = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("MP3 Direct Audio (.mp3)")
-                        }
-                    }
-
-                    if (allWav) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .selectable(
-                                    selected = selectedFormat == "wav",
-                                    onClick = {
-                                        selectedFormat = "wav"
-                                        outputName = "${outputName.substringBeforeLast('.')}.wav"
-                                    },
-                                    role = Role.RadioButton
-                                )
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = selectedFormat == "wav", onClick = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Uncompressed WAV (.wav)")
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectable(
+                                        selected = selectedFormat == fmt,
+                                        onClick = {
+                                            selectedFormat = fmt
+                                            outputName = "${outputName.substringBeforeLast('.')}.$fmt"
+                                        },
+                                        role = Role.RadioButton
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(selected = selectedFormat == fmt, onClick = null)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(label, style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }
@@ -245,7 +249,7 @@ fun MergeAudioDialog(
                         horizontalArrangement = Arrangement.Center,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        LoadingIndicator(modifier = Modifier.size(32.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Text("Concatenating audio streams...")
                     }
@@ -291,7 +295,8 @@ fun MergeAudioDialog(
                         }
                     }
                 },
-                enabled = !isProcessing && orderedFiles.size >= 2
+                enabled = !isProcessing && orderedFiles.size >= 2,
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text("Merge")
             }
@@ -299,7 +304,8 @@ fun MergeAudioDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismissRequest,
-                enabled = !isProcessing
+                enabled = !isProcessing,
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text("Cancel")
             }

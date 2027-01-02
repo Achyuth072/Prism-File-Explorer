@@ -53,16 +53,21 @@ import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.CheckboxDefaults
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
+import com.techflyers.compose.file.explorer.common.ui.SegmentedPicker
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -71,7 +76,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -168,8 +177,28 @@ fun SearchDialog(
             } else {
                 savedScope
             }
-            if (searchManager.searchOptions.searchScope != effectiveScope) {
-                searchManager.searchOptions = searchManager.searchOptions.copy(searchScope = effectiveScope)
+            if (searchManager.searchScope != effectiveScope) {
+                searchManager.searchScope = effectiveScope
+            }
+        }
+
+        var userChangedScope by remember { mutableStateOf(false) }
+
+        // Persist scope preferences on close instead of on each tap so the underlying
+        // HomeTabContentView does not recompose mid-animation while the dialog is open.
+        DisposableEffect(Unit) {
+            val initialScope = globalClass.preferencesManager.searchScope
+            val initialExternalFromHome = globalClass.preferencesManager.searchExternalStorageFromHome
+            onDispose {
+                if (!userChangedScope) return@onDispose
+                val chosenScope = searchManager.searchScope
+                val chosenExternalFromHome = chosenScope == SearchScope.ALL_STORAGE
+                if (initialScope != chosenScope.name) {
+                    globalClass.preferencesManager.searchScope = chosenScope.name
+                }
+                if (initialExternalFromHome != chosenExternalFromHome) {
+                    globalClass.preferencesManager.searchExternalStorageFromHome = chosenExternalFromHome
+                }
             }
         }
 
@@ -182,7 +211,7 @@ fun SearchDialog(
             )
         ) {
             // Status bar color fix
-            val color = MaterialTheme.colorScheme.surfaceContainerHigh
+            val color = MaterialTheme.colorScheme.surface
             DialogStatusBar(color = color, darkIcons = useDarkIcons)
 
             Column(
@@ -192,7 +221,7 @@ fun SearchDialog(
                     .navigationBarsPadding()
                     .imePadding()
                     .background(
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                        MaterialTheme.colorScheme.surface,
                         RoundedCornerShape(0.dp)
                     )
             ) {
@@ -232,7 +261,13 @@ fun SearchDialog(
                     ) {
                         AdvancedOptionsPanel(
                             options = searchManager.searchOptions,
-                            onOptionsChange = { searchManager.searchOptions = it }
+                            onOptionsChange = { searchManager.searchOptions = it },
+                            scopeSection = {
+                                SearchScopeSection(
+                                    searchManager = searchManager,
+                                    onScopeSelected = { userChangedScope = true }
+                                )
+                            }
                         )
                     }
                 } else if (!filterAtBottom) {
@@ -311,7 +346,13 @@ fun SearchDialog(
                     ) {
                         AdvancedOptionsPanel(
                             options = searchManager.searchOptions,
-                            onOptionsChange = { searchManager.searchOptions = it }
+                            onOptionsChange = { searchManager.searchOptions = it },
+                            scopeSection = {
+                                SearchScopeSection(
+                                    searchManager = searchManager,
+                                    onScopeSelected = { userChangedScope = true }
+                                )
+                            }
                         )
                     }
                     HorizontalDivider(thickness = 0.5.dp)
@@ -377,7 +418,7 @@ private fun SearchHeader(
                 .block(
                     borderSize = 0.dp,
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -388,9 +429,9 @@ private fun SearchHeader(
                 value = searchManager.searchQuery,
                 onValueChange = { searchManager.searchQuery = it },
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
@@ -455,12 +496,27 @@ private fun SearchHeader(
                 singleLine = true,
             )
 
-            IconButton(onClick = onAiToggle) {
-                Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
-                    contentDescription = "AI Mode",
-                    tint = if (searchManager.isAiMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                )
+            if (searchManager.isAiMode) {
+                FilledTonalIconButton(
+                    onClick = onAiToggle,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = "AI Mode"
+                    )
+                }
+            } else {
+                IconButton(onClick = onAiToggle) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = "AI Mode",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
             IconButton(onClick = onAdvancedToggle) {
                 Icon(
@@ -473,148 +529,153 @@ private fun SearchHeader(
 }
 
 @Composable
+private fun SearchScopeSection(
+    searchManager: SearchManager,
+    onScopeSelected: () -> Unit,
+) {
+    Column {
+        Text(
+            text = "Search scope",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Space(size = 6.dp)
+        SegmentedPicker(
+            items = SearchScope.entries,
+            selected = searchManager.searchScope,
+            onSelect = { scopeOption ->
+                searchManager.searchScope = scopeOption
+                onScopeSelected()
+            },
+            label = { it.label },
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
 private fun AdvancedOptionsPanel(
     options: SearchOptions,
-    onOptionsChange: (SearchOptions) -> Unit
+    onOptionsChange: (SearchOptions) -> Unit,
+    scopeSection: @Composable () -> Unit,
 ) {
-    Column(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp, horizontal = 16.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        Text(
-            text = stringResource(R.string.advanced_options),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.primary
-        )
-
-        Space(size = 12.dp)
-
-        // Search Options Row 1
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp, horizontal = 14.dp)
         ) {
-            OptionSwitch(
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.ignore_case),
-                checked = options.ignoreCase,
-                onCheckedChange = { onOptionsChange(options.copy(ignoreCase = it)) },
-                icon = Icons.Rounded.TextFields
-            )
-
-            OptionSwitch(
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.use_regex),
-                checked = options.useRegex,
-                onCheckedChange = { onOptionsChange(options.copy(useRegex = it)) },
-                icon = Icons.Rounded.Code
-            )
-        }
-
-        Space(size = 8.dp)
-
-        // Search Options Row 2
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            OptionSwitch(
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.by_extension),
-                checked = options.searchByExtension,
-                onCheckedChange = { onOptionsChange(options.copy(searchByExtension = it)) },
-                icon = Icons.Rounded.Extension
-            )
-
-            OptionSwitch(
-                modifier = Modifier.weight(1f),
-                label = stringResource(R.string.in_content),
-                checked = options.searchInFileContent,
-                onCheckedChange = { onOptionsChange(options.copy(searchInFileContent = it)) },
-                icon = Icons.Rounded.Description
-            )
-        }
-
-        Space(size = 12.dp)
-
-        // Search Scope (Current dir / Current + subdirs / All storage)
-        Column {
             Text(
-                text = "Search scope",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = stringResource(R.string.advanced_options),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.primary
             )
-            Space(size = 6.dp)
+
+            Space(size = 12.dp)
+
+            // Search Options Row 1
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                SearchScope.entries.forEach { scopeOption ->
-                    val selected = options.searchScope == scopeOption
-                    FilterChip(
-                        selected = selected,
-                        onClick = {
-                            globalClass.preferencesManager.searchScope = scopeOption.name
-                            globalClass.preferencesManager.searchExternalStorageFromHome =
-                                (scopeOption == SearchScope.ALL_STORAGE)
-                            onOptionsChange(options.copy(searchScope = scopeOption))
-                        },
-                        label = {
-                            Text(
-                                text = scopeOption.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                OptionSwitch(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(R.string.ignore_case),
+                    checked = options.ignoreCase,
+                    onCheckedChange = { onOptionsChange(options.copy(ignoreCase = it)) },
+                    icon = Icons.Rounded.TextFields
+                )
+
+                OptionSwitch(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(R.string.use_regex),
+                    checked = options.useRegex,
+                    onCheckedChange = { onOptionsChange(options.copy(useRegex = it)) },
+                    icon = Icons.Rounded.Code
+                )
             }
-        }
-
-        Space(size = 12.dp)
-
-        // Max Results Options
-        Column {
-            Text(
-                text = stringResource(
-                    R.string.max_results,
-                    if (options.maxResults == -1) globalClass.getString(R.string.unlimited) else options.maxResults.toString()
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
 
             Space(size = 8.dp)
 
+            // Search Options Row 2
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                val maxResultsOptions = listOf(10, 100, 1000, 5000, 10000)
-                val labels = listOf("10", "100", "1K", "5k", "10K")
+                OptionSwitch(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(R.string.by_extension),
+                    checked = options.searchByExtension,
+                    onCheckedChange = { onOptionsChange(options.copy(searchByExtension = it)) },
+                    icon = Icons.Rounded.Extension
+                )
 
-                maxResultsOptions.forEachIndexed { index, value ->
-                    TextButton(
-                        onClick = { onOptionsChange(options.copy(maxResults = value)) },
-                        modifier = Modifier.weight(1f),
-                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
-                            containerColor = if (options.maxResults == value)
-                                MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainer,
-                            contentColor = if (options.maxResults == value)
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    ) {
-                        Text(
-                            text = labels[index],
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = if (options.maxResults == value) FontWeight.Medium else FontWeight.Normal
-                        )
+                OptionSwitch(
+                    modifier = Modifier.weight(1f),
+                    label = stringResource(R.string.in_content),
+                    checked = options.searchInFileContent,
+                    onCheckedChange = { onOptionsChange(options.copy(searchInFileContent = it)) },
+                    icon = Icons.Rounded.Description
+                )
+            }
+
+            Space(size = 12.dp)
+
+            // Search Scope (Folder / Subfolders / All) — isolated so taps only recompose this picker
+            scopeSection()
+
+            Space(size = 12.dp)
+
+            // Max Results Options
+            Column {
+                Text(
+                    text = stringResource(
+                        R.string.max_results,
+                        if (options.maxResults == -1) globalClass.getString(R.string.unlimited) else options.maxResults.toString()
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Space(size = 8.dp)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val maxResultsOptions = listOf(10, 100, 1000, 5000, 10000)
+                    val labels = listOf("10", "100", "1K", "5K", "10K")
+
+                    maxResultsOptions.forEachIndexed { index, value ->
+                        val isSelected = options.maxResults == value
+                        TextButton(
+                            onClick = { onOptionsChange(options.copy(maxResults = value)) },
+                            modifier = Modifier.weight(1f),
+                            shape = CircleShape,
+                            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+                                containerColor = if (isSelected)
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = if (isSelected)
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        ) {
+                            Text(
+                                text = labels[index],
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
                     }
                 }
             }
@@ -632,10 +693,14 @@ private fun OptionSwitch(
 ) {
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.large)
             .clickable { onCheckedChange(!checked) },
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(12.dp)
+        color = if (checked) {
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        shape = MaterialTheme.shapes.large
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -674,6 +739,7 @@ private fun OptionSwitch(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SearchProgressPanel(searchManager: SearchManager) {
     val title = if (searchManager.isIndexing) {
@@ -713,36 +779,37 @@ private fun SearchProgressPanel(searchManager: SearchManager) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (progress <= -1f) {
+                    LoadingIndicator(modifier = Modifier.size(20.dp))
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Medium
+                )
+            }
 
             if (progress > 0) {
                 Text(
                     text = "${(progress * 100).toInt()}%",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        Space(size = 8.dp)
-
         if (progress > -1f) {
+            Space(size = 8.dp)
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-            )
-        } else {
-            LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
             )
         }
 
@@ -830,8 +897,8 @@ private fun SearchResultsSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(color = MaterialTheme.colorScheme.surfaceContainerHigh)
-                .padding(bottom = if (searchManager.searchResults.isEmpty()) 12.dp else 8.dp)
+                .background(color = MaterialTheme.colorScheme.surface)
+                .padding(top = 12.dp, bottom = if (searchManager.searchResults.isEmpty()) 12.dp else 8.dp)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1116,11 +1183,11 @@ private fun SearchResultItem(
                 }
             ),
         color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            MaterialTheme.colorScheme.surfaceContainerHigh
         } else {
             MaterialTheme.colorScheme.surface
         },
-        shadowElevation = 1.dp
+        shadowElevation = 0.dp
     ) {
         Column(
             modifier = Modifier.padding(6.dp)
@@ -1145,7 +1212,12 @@ private fun SearchResultItem(
                 Checkbox(
                     checked = isSelected,
                     onCheckedChange = { onToggleSelect() },
-                    modifier = Modifier.padding(end = 4.dp)
+                    colors = CheckboxDefaults.colors(
+                        uncheckedColor = MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .size(36.dp)
                 )
             }
 
@@ -1166,7 +1238,8 @@ private fun SearchResultItem(
                         Row(
                             modifier = Modifier
                                 .weight(1f)
-                                .background(color = MaterialTheme.colorScheme.surfaceContainer),
+                                .clip(MaterialTheme.shapes.small)
+                                .background(color = MaterialTheme.colorScheme.surfaceContainerHigh),
                         ) {
                             Text(
                                 text = match.text,
@@ -1198,12 +1271,14 @@ private fun SearchResultItem(
         }
 
         // Context menu
-        DropdownMenu(
+        SegmentedDropdownMenu(
             expanded = showMoreOptionsMenu,
             onDismissRequest = { showMoreOptionsMenu = false }
         ) {
-            DropdownMenuItem(
+            SegmentedDropdownMenuItem(
                 text = { Text(text = if (isSelected) "Deselect" else "Select") },
+                index = 0,
+                count = 3,
                 onClick = {
                     showMoreOptionsMenu = false
                     onToggleSelect()
@@ -1215,8 +1290,10 @@ private fun SearchResultItem(
                     )
                 }
             )
-            DropdownMenuItem(
+            SegmentedDropdownMenuItem(
                 text = { Text(text = stringResource(R.string.locate)) },
+                index = 1,
+                count = 3,
                 onClick = {
                     showMoreOptionsMenu = false
                     onLocateClick()
@@ -1228,8 +1305,10 @@ private fun SearchResultItem(
                     )
                 }
             )
-            DropdownMenuItem(
+            SegmentedDropdownMenuItem(
                 text = { Text(text = stringResource(R.string.copy_path)) },
+                index = 2,
+                count = 3,
                 onClick = {
                     showMoreOptionsMenu = false
                     onCopyPathClick()

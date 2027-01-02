@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DragHandle
@@ -23,17 +24,15 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSliderRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,10 +47,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import com.techflyers.compose.file.explorer.common.ui.FilenameExtensionInput
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.ContentHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.LocalFileHolder
@@ -59,6 +60,7 @@ import com.techflyers.compose.file.explorer.screen.viewer.pdf.operations.PdfOper
 import kotlinx.coroutines.launch
 import java.io.File
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ImagesToPdfDialog(
     show: Boolean,
@@ -83,6 +85,8 @@ fun ImagesToPdfDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isProcessing) onDismissRequest() },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         icon = {
             Icon(
                 imageVector = Icons.Rounded.PictureAsPdf,
@@ -94,7 +98,7 @@ fun ImagesToPdfDialog(
         title = {
             Text(
                 text = "Convert Images to PDF",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.headlineSmallEmphasized
             )
         },
         text = {
@@ -115,11 +119,13 @@ fun ImagesToPdfDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(CircleShape)
                         )
                         Text(
                             text = "Converting images to PDF… ${(progress * 100).toInt()}%",
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            )
                         )
                     }
                 } else {
@@ -153,21 +159,16 @@ fun ImagesToPdfDialog(
                     }
 
                     // Quality
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("Image Compression Quality", style = MaterialTheme.typography.bodyMedium)
-                            Text("${quality.toInt()}%", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                        }
-                        Slider(
-                            value = quality,
-                            onValueChange = { quality = it },
-                            valueRange = 40f..100f,
-                            steps = 11
-                        )
-                    }
+                    ExpressiveSliderRow(
+                        label = "Image Compression Quality",
+                        value = quality,
+                        onValueChange = { quality = it },
+                        valueRange = 40f..100f,
+                        valueLabel = "${quality.toInt()}%",
+                        steps = 11,
+                        stepSize = 5f,
+                        showSteppers = true
+                    )
 
                     // Reordering list
                     Text(
@@ -189,19 +190,24 @@ fun ImagesToPdfDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 200.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                     ) {
                         itemsIndexed(orderedFiles, key = { _, fileHolder -> fileHolder.uniquePath }) { index, fileHolder ->
-                            ReorderableItem(reorderableState, key = fileHolder.uniquePath) { isDragging ->
+                            val rowShape = segmentedCardShape(index, orderedFiles.size, outerRadius = 16.dp)
+                            ReorderableItem(reorderableState, key = fileHolder.uniquePath) { _ ->
                                 Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                                    modifier = Modifier.fillMaxWidth()
+                                    shape = rowShape,
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clipSegmented(rowShape)
                                 ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
@@ -215,7 +221,9 @@ fun ImagesToPdfDialog(
                                         )
                                         Text(
                                             text = "${index + 1}.",
-                                            style = MaterialTheme.typography.labelMedium,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFeatureSettings = "tnum"
+                                            ),
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.width(24.dp)
                                         )
@@ -281,7 +289,7 @@ fun ImagesToPdfDialog(
                             }
                         }
                     },
-                    shape = RoundedCornerShape(14.dp)
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text("Convert to PDF")
                 }
@@ -291,7 +299,7 @@ fun ImagesToPdfDialog(
             if (!isProcessing) {
                 OutlinedButton(
                     onClick = onDismissRequest,
-                    shape = RoundedCornerShape(14.dp)
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text("Cancel")
                 }

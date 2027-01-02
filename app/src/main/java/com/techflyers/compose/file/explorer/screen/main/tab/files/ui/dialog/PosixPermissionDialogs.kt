@@ -16,13 +16,16 @@ import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +61,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.EnumSet
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SetModeDialog(
     file: ContentHolder,
@@ -87,10 +91,12 @@ fun SetModeDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
             Text(
                 text = stringResource(R.string.file_properties_permission_set_mode_title),
-                style = MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.titleLargeEmphasized
             )
         },
         text = {
@@ -101,23 +107,27 @@ fun SetModeDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Live preview badge
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            MaterialTheme.colorScheme.surfaceContainerHigh,
-                            RoundedCornerShape(8.dp)
-                        )
-                        .padding(12.dp),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer
                 ) {
-                    Text(
-                        text = "$modeString ($octalString)",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "$modeString ($octalString)",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
 
                 Space(4.dp)
@@ -250,13 +260,17 @@ fun SetModeDialog(
                             }
                         }
                     }
-                }
+                },
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text(stringResource(R.string.save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest) {
+            TextButton(
+                onClick = onDismissRequest,
+                shapes = ButtonDefaults.shapes()
+            ) {
                 Text(stringResource(R.string.cancel))
             }
         }
@@ -304,6 +318,7 @@ private fun SpecialBitCheck(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SetOwnerGroupDialog(
     file: ContentHolder,
@@ -328,7 +343,9 @@ fun SetOwnerGroupDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(stringResource(titleRes)) },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text(stringResource(titleRes), style = MaterialTheme.typography.titleLargeEmphasized) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -339,6 +356,7 @@ fun SetOwnerGroupDialog(
                     onValueChange = { idText = it.filter { c -> c.isDigit() } },
                     label = { Text("ID") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -426,19 +444,24 @@ fun SetOwnerGroupDialog(
                             }
                         }
                     }
-                }
+                },
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text(stringResource(R.string.save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest) {
+            TextButton(
+                onClick = onDismissRequest,
+                shapes = ButtonDefaults.shapes()
+            ) {
                 Text(stringResource(R.string.cancel))
             }
         }
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SetSeLinuxContextDialog(
     file: ContentHolder,
@@ -452,9 +475,14 @@ fun SetSeLinuxContextDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        icon = { Icon(Icons.Rounded.Security, contentDescription = null) },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = { Icon(Icons.Rounded.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
         title = {
-            Text(stringResource(R.string.file_properties_permission_set_selinux_context_title))
+            Text(
+                text = stringResource(R.string.file_properties_permission_set_selinux_context_title),
+                style = MaterialTheme.typography.titleLargeEmphasized
+            )
         },
         text = {
             Column(
@@ -465,6 +493,7 @@ fun SetSeLinuxContextDialog(
                     value = contextText,
                     onValueChange = { contextText = it },
                     label = { Text(stringResource(R.string.file_properties_permission_selinux_context)) },
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                     maxLines = 3
                 )
@@ -497,6 +526,7 @@ fun SetSeLinuxContextDialog(
                             }
                         }
                     },
+                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
@@ -520,13 +550,17 @@ fun SetSeLinuxContextDialog(
                             }
                         }
                     }
-                }
+                },
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text(stringResource(R.string.save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismissRequest) {
+            TextButton(
+                onClick = onDismissRequest,
+                shapes = ButtonDefaults.shapes()
+            ) {
                 Text(stringResource(R.string.cancel))
             }
         }

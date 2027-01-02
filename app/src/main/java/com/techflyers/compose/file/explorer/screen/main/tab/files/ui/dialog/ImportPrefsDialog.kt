@@ -1,10 +1,19 @@
 package com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
 import com.techflyers.compose.file.explorer.App.Companion.logger
 import com.techflyers.compose.file.explorer.R
@@ -14,6 +23,7 @@ import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.LocalFi
 import com.techflyers.compose.file.explorer.screen.preferences.misc.importPreferences
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ImportPrefsDialog(
     show: Boolean,
@@ -24,8 +34,17 @@ fun ImportPrefsDialog(
         val scope = tab.scope
         AlertDialog(
             onDismissRequest = { onDismissRequest() },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.SettingsBackupRestore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         scope.launch {
                             try {
@@ -37,14 +56,16 @@ fun ImportPrefsDialog(
                                 showMsg(globalClass.getString(R.string.invalid_preferences_file))
                             }
                         }
-                    }
+                    },
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text(stringResource(R.string.confirm))
                 }
             },
             dismissButton = {
                 TextButton(
-                    onClick = { onDismissRequest() }
+                    onClick = { onDismissRequest() },
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text(stringResource(R.string.cancel))
                 }

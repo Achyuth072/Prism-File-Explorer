@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
@@ -25,6 +26,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.techflyers.compose.file.explorer.common.ui.FilenameExtensionInput
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.ContentHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.LocalFileHolder
@@ -34,6 +38,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.ByteBuffer
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MergeVideoDialog(
     show: Boolean,
@@ -52,7 +57,9 @@ fun MergeVideoDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text("Merge Video Files") },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text("Merge Video Files", style = MaterialTheme.typography.titleLargeEmphasized) },
         text = {
             Column(
                 modifier = Modifier
@@ -61,7 +68,9 @@ fun MergeVideoDialog(
             ) {
                 Text(
                     text = "Video Sequence (${orderedFiles.size} videos):",
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontFeatureSettings = "tnum"
+                    ),
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
@@ -83,47 +92,59 @@ fun MergeVideoDialog(
                     state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 240.dp)
+                        .heightIn(max = 240.dp),
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                 ) {
                     itemsIndexed(orderedFiles, key = { _, fileHolder -> fileHolder.uniquePath }) { index, fileHolder ->
                         ReorderableItem(reorderableState, key = fileHolder.uniquePath) { isDragging ->
-                            Row(
+                            val rowShape = segmentedCardShape(index, orderedFiles.size, outerRadius = 16.dp, innerRadius = 4.dp)
+                            Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .clipSegmented(rowShape),
+                                shape = rowShape,
+                                color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DragHandle,
-                                    contentDescription = "Reorder",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Row(
                                     modifier = Modifier
-                                        .draggableHandle()
-                                        .padding(end = 6.dp)
-                                        .size(20.dp)
-                                )
-                                Text(
-                                    text = "${index + 1}.",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.width(24.dp)
-                                )
-                                Text(
-                                    text = fileHolder.displayName,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                IconButton(
-                                    onClick = {
-                                        val list = orderedFiles.toMutableList()
-                                        list.removeAt(index)
-                                        orderedFiles = list
-                                    },
-                                    enabled = orderedFiles.size > 2 && !isProcessing
+                                        .fillMaxWidth()
+                                        .padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Remove")
+                                    Icon(
+                                        imageVector = Icons.Rounded.DragHandle,
+                                        contentDescription = "Reorder",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .draggableHandle()
+                                            .padding(end = 6.dp)
+                                            .size(20.dp)
+                                    )
+                                    Text(
+                                        text = "${index + 1}.",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.width(24.dp)
+                                    )
+                                    Text(
+                                        text = fileHolder.displayName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            val list = orderedFiles.toMutableList()
+                                            list.removeAt(index)
+                                            orderedFiles = list
+                                        },
+                                        enabled = orderedFiles.size > 2 && !isProcessing
+                                    ) {
+                                        Icon(Icons.Rounded.Close, contentDescription = "Remove")
+                                    }
                                 }
                             }
                         }
@@ -148,7 +169,7 @@ fun MergeVideoDialog(
                         horizontalArrangement = Arrangement.Center,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        LoadingIndicator(modifier = Modifier.size(32.dp))
                         Spacer(modifier = Modifier.width(12.dp))
                         Text("Stitching video streams...")
                     }
@@ -190,7 +211,8 @@ fun MergeVideoDialog(
                         }
                     }
                 },
-                enabled = !isProcessing && orderedFiles.size >= 2
+                enabled = !isProcessing && orderedFiles.size >= 2,
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text("Merge")
             }
@@ -198,7 +220,8 @@ fun MergeVideoDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismissRequest,
-                enabled = !isProcessing
+                enabled = !isProcessing,
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text("Cancel")
             }

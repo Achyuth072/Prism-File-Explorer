@@ -4,16 +4,23 @@ import com.techflyers.compose.file.explorer.screen.viewer.pdf.ui.dialog.PdfToMar
 import androidx.compose.material.icons.rounded.Description
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Edit
@@ -28,20 +35,20 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Merge
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Transform
+import androidx.compose.material.icons.rounded.VerticalAlignTop
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.OpenInNewOff
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.RestoreFromTrash
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Share
 import com.techflyers.compose.file.explorer.screen.main.tab.files.ui.BottomBarConfigUtils
 import com.techflyers.compose.file.explorer.screen.main.tab.files.ui.BottomBarSelectionAction
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -54,10 +61,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.core.content.pm.ShortcutManagerCompat.isRequestPinShortcutSupported
@@ -68,6 +79,9 @@ import com.techflyers.compose.file.explorer.common.fromJson
 import com.techflyers.compose.file.explorer.common.isNot
 import com.techflyers.compose.file.explorer.common.toJson
 import com.techflyers.compose.file.explorer.common.ui.BottomSheetDialog
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.SegmentedInnerRadius
+import com.techflyers.compose.file.explorer.common.ui.SegmentedOuterRadius
 import com.techflyers.compose.file.explorer.common.ui.Space
 import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.LocalFileHolder
@@ -75,6 +89,7 @@ import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.UsbFile
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.VirtualFileHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.ZipFileHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.DefaultOpeningMethods
+import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.FileMimeType
 import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.FileMimeType.apkBundleFileType
 import com.techflyers.compose.file.explorer.screen.main.tab.files.task.ApksMergeTask
 import com.techflyers.compose.file.explorer.screen.main.tab.files.task.ApksMergeTaskParameters
@@ -129,7 +144,10 @@ fun FileOptionsMenuDialog(
 
         val hasFolders = targetFiles.any { it.isFolder }
 
-        BottomSheetDialog(onDismissRequest = { tab.toggleFileOptionsMenu(null) }) {
+        BottomSheetDialog(
+            onDismissRequest = onDismissRequest,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
             var details by remember {
                 mutableStateOf(
                     if (selectedFilesCount > 1) {
@@ -159,289 +177,252 @@ fun FileOptionsMenuDialog(
                 }
             }
 
-            ItemRow(
-                title = targetContentHolder.displayName,
-                subtitle = formattedSubtitle,
-                ignoreSizePreferences = true,
-                icon = {
-                    FileIcon(
-                        contentHolder = targetContentHolder,
-                        ignoreSizePreferences = true
-                    )
-                }
-            )
-
-            Space(size = 6.dp)
-            HorizontalDivider()
-            Space(size = 6.dp)
-
-            Row {
-                if (isRecycleBin) {
-                    // Restore
-                    IconButton(
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            onDismissRequest()
-                            tab.restoreSelectedFiles()
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.RestoreFromTrash,
-                            contentDescription = stringResource(R.string.restore)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(SegmentedOuterRadius),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                ItemRow(
+                    title = targetContentHolder.displayName,
+                    subtitle = formattedSubtitle,
+                    ignoreSizePreferences = true,
+                    icon = {
+                        FileIcon(
+                            contentHolder = targetContentHolder,
+                            ignoreSizePreferences = true
                         )
                     }
+                )
+            }
 
-                    // Empty Recycle Bin
-                    IconButton(
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            onDismissRequest()
-                            tab.unselectAllFiles(false)
-                            tab.activeFolderContent.forEach {
-                                tab.selectedFiles[it.uniquePath] = it
+            Space(size = 8.dp)
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(SegmentedOuterRadius),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    if (isRecycleBin) {
+                        QuickActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.RestoreFromTrash,
+                            label = stringResource(R.string.restore),
+                            onClick = {
+                                onDismissRequest()
+                                tab.restoreSelectedFiles()
                             }
-                            tab.quickReloadFiles()
-                            tab.toggleDeleteConfirmationDialog(true)
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteSweep,
-                            contentDescription = stringResource(R.string.empty),
-                            tint = MaterialTheme.colorScheme.error
                         )
-                    }
-
-                    // Delete (Permanent)
-                    IconButton(
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            onDismissRequest()
-                            tab.toggleDeleteConfirmationDialog(true)
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Delete,
-                            contentDescription = stringResource(R.string.delete),
-                            tint = MaterialTheme.colorScheme.error
+                        QuickActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.DeleteSweep,
+                            label = stringResource(R.string.empty),
+                            isError = true,
+                            onClick = {
+                                onDismissRequest()
+                                tab.unselectAllFiles(false)
+                                tab.activeFolderContent.forEach {
+                                    tab.selectedFiles[it.uniquePath] = it
+                                }
+                                tab.quickReloadFiles()
+                                tab.toggleDeleteConfirmationDialog(true)
+                            }
                         )
-                    }
-
-                    // Cut
-                    IconButton(
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            onDismissRequest()
-                            tab.unselectAllFiles()
-                            globalClass.taskManager.addTask(
-                                CopyTask(
-                                    targetFiles,
-                                    deleteSourceFiles = true
+                        QuickActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.Delete,
+                            label = stringResource(R.string.delete),
+                            isError = true,
+                            onClick = {
+                                onDismissRequest()
+                                tab.toggleDeleteConfirmationDialog(true)
+                            }
+                        )
+                        QuickActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.ContentCut,
+                            label = stringResource(R.string.cut),
+                            onClick = {
+                                onDismissRequest()
+                                tab.unselectAllFiles()
+                                globalClass.taskManager.addTask(
+                                    CopyTask(targetFiles, deleteSourceFiles = true)
                                 )
-                            )
-                        }
-                    ) {
-                        Icon(imageVector = Icons.Rounded.ContentCut, contentDescription = null)
-                    }
-
-                    // Copy
-                    IconButton(
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            onDismissRequest()
-                            tab.unselectAllFiles()
-                            globalClass.taskManager.addTask(
-                                CopyTask(
-                                    targetFiles,
-                                    deleteSourceFiles = false
+                            }
+                        )
+                        QuickActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.FileCopy,
+                            label = stringResource(R.string.copy),
+                            onClick = {
+                                onDismissRequest()
+                                tab.unselectAllFiles()
+                                globalClass.taskManager.addTask(
+                                    CopyTask(targetFiles, deleteSourceFiles = false)
                                 )
-                            )
+                            }
+                        )
+                        QuickActionButton(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.Info,
+                            label = stringResource(R.string.file_properties),
+                            onClick = {
+                                onDismissRequest()
+                                tab.toggleFilePropertiesDialog(true)
+                            }
+                        )
+                    } else {
+                        val selectionConfigs = remember(globalClass.preferencesManager.selectionRibbonActions) {
+                            BottomBarConfigUtils.parseSelectionActions(globalClass.preferencesManager.selectionRibbonActions)
                         }
-                    ) {
-                        Icon(imageVector = Icons.Rounded.FileCopy, contentDescription = null)
-                    }
-
-                    // Properties
-                    IconButton(
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            onDismissRequest()
-                            tab.toggleFilePropertiesDialog(true)
+                        val topActions = remember(selectionConfigs) {
+                            val enabled = selectionConfigs.filter { it.isEnabled }
+                            (if (enabled.size >= 6) enabled else selectionConfigs).take(6)
                         }
-                    ) {
-                        Icon(imageVector = Icons.Rounded.Info, contentDescription = null)
-                    }
-                } else {
-                    val selectionConfigs = remember(globalClass.preferencesManager.selectionRibbonActions) {
-                        BottomBarConfigUtils.parseSelectionActions(globalClass.preferencesManager.selectionRibbonActions)
-                    }
-                    val topActions = remember(selectionConfigs) {
-                        val enabled = selectionConfigs.filter { it.isEnabled }
-                        (if (enabled.size >= 6) enabled else selectionConfigs).take(6)
-                    }
 
-                    @Composable
-                    fun RenderTopAction(actionId: String) {
-                        when (actionId) {
-                            BottomBarSelectionAction.SELECT_ALL.id -> {
-                                val isAllSelected = tab.dragSelectionVersion >= 0 && tab.areAllVisibleFilesSelected()
-                                IconButton(
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        onDismissRequest()
-                                        tab.selectAllFiles(invertIfAllSelected = true)
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.SelectAll,
-                                        contentDescription = stringResource(if (isAllSelected) R.string.deselect_all else R.string.select_all)
-                                    )
-                                }
-                            }
-                            BottomBarSelectionAction.DELETE.id -> {
-                                IconButton(
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        onDismissRequest()
-                                        tab.toggleDeleteConfirmationDialog(true)
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Delete,
-                                        contentDescription = stringResource(R.string.delete),
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            }
-                            BottomBarSelectionAction.CUT.id -> {
-                                IconButton(
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        onDismissRequest()
-                                        tab.unselectAllFiles()
-                                        globalClass.taskManager.addTask(
-                                            CopyTask(
-                                                targetFiles,
-                                                deleteSourceFiles = true
-                                            )
-                                        )
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ContentCut,
-                                        contentDescription = stringResource(R.string.cut)
-                                    )
-                                }
-                            }
-                            BottomBarSelectionAction.COPY.id -> {
-                                IconButton(
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        onDismissRequest()
-                                        tab.unselectAllFiles()
-                                        globalClass.taskManager.addTask(
-                                            CopyTask(
-                                                targetFiles,
-                                                deleteSourceFiles = false
-                                            )
-                                        )
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.FileCopy,
-                                        contentDescription = stringResource(R.string.copy)
-                                    )
-                                }
-                            }
-                            BottomBarSelectionAction.RENAME.id -> {
-                                IconButton(
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        onDismissRequest()
-                                        tab.toggleRenameDialog(true)
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.FormatColorText,
-                                        contentDescription = stringResource(R.string.rename)
-                                    )
-                                }
-                            }
-                            BottomBarSelectionAction.SHARE.id -> {
-                                IconButton(
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        onDismissRequest()
-                                        if (tab.selectedFiles.isEmpty()) {
-                                            tab.selectedFiles[targetContentHolder.uniquePath] = targetContentHolder
-                                            tab.selectedFilesCount = 1
+                        topActions.forEach { config ->
+                            when (config.id) {
+                                BottomBarSelectionAction.SELECT_ALL.id -> {
+                                    val isAllSelected = tab.dragSelectionVersion >= 0 && tab.areAllVisibleFilesSelected()
+                                    QuickActionButton(
+                                        modifier = Modifier.weight(1f),
+                                        icon = Icons.Rounded.SelectAll,
+                                        label = stringResource(if (isAllSelected) R.string.deselect_all else R.string.select_all),
+                                        onClick = {
+                                            onDismissRequest()
+                                            tab.selectAllFiles(invertIfAllSelected = true)
                                         }
-                                        val foldersPresent = hasFolders || targetContentHolder.isFolder || tab.selectedFiles.values.any { it.isFolder }
-                                        if (foldersPresent) {
-                                            tab.toggleShareFolderCompressDialog(true)
-                                        } else {
-                                            tab.shareSelectedFiles(context)
+                                    )
+                                }
+                                BottomBarSelectionAction.DELETE.id -> {
+                                    QuickActionButton(
+                                        modifier = Modifier.weight(1f),
+                                        icon = Icons.Rounded.Delete,
+                                        label = stringResource(R.string.delete),
+                                        isError = true,
+                                        onClick = {
+                                            onDismissRequest()
+                                            tab.toggleDeleteConfirmationDialog(true)
                                         }
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Share,
-                                        contentDescription = stringResource(R.string.share)
                                     )
                                 }
-                            }
-                            BottomBarSelectionAction.OPEN_WITH.id -> {
-                                IconButton(
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        onDismissRequest()
-                                        tab.targetFile = targetContentHolder
-                                        tab.toggleOpenWithDialog(true)
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                        contentDescription = stringResource(R.string.open_with)
+                                BottomBarSelectionAction.CUT.id -> {
+                                    QuickActionButton(
+                                        modifier = Modifier.weight(1f),
+                                        icon = Icons.Rounded.ContentCut,
+                                        label = stringResource(R.string.cut),
+                                        onClick = {
+                                            onDismissRequest()
+                                            tab.unselectAllFiles()
+                                            globalClass.taskManager.addTask(
+                                                CopyTask(targetFiles, deleteSourceFiles = true)
+                                            )
+                                        }
                                     )
                                 }
-                            }
-                            BottomBarSelectionAction.PROPERTIES.id -> {
-                                IconButton(
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        onDismissRequest()
-                                        tab.toggleFilePropertiesDialog(true)
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Info,
-                                        contentDescription = stringResource(R.string.file_properties)
+                                BottomBarSelectionAction.COPY.id -> {
+                                    QuickActionButton(
+                                        modifier = Modifier.weight(1f),
+                                        icon = Icons.Rounded.FileCopy,
+                                        label = stringResource(R.string.copy),
+                                        onClick = {
+                                            onDismissRequest()
+                                            tab.unselectAllFiles()
+                                            globalClass.taskManager.addTask(
+                                                CopyTask(targetFiles, deleteSourceFiles = false)
+                                            )
+                                        }
                                     )
                                 }
-                            }
-                            BottomBarSelectionAction.MORE.id -> {
-                                IconButton(
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        onDismissRequest()
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.MoreHoriz,
-                                        contentDescription = stringResource(R.string.options)
+                                BottomBarSelectionAction.RENAME.id -> {
+                                    QuickActionButton(
+                                        modifier = Modifier.weight(1f),
+                                        icon = Icons.Rounded.FormatColorText,
+                                        label = stringResource(R.string.rename),
+                                        onClick = {
+                                            onDismissRequest()
+                                            tab.toggleRenameDialog(true)
+                                        }
+                                    )
+                                }
+                                BottomBarSelectionAction.SHARE.id -> {
+                                    QuickActionButton(
+                                        modifier = Modifier.weight(1f),
+                                        icon = Icons.Rounded.Share,
+                                        label = stringResource(R.string.share),
+                                        onClick = {
+                                            onDismissRequest()
+                                            if (tab.selectedFiles.isEmpty()) {
+                                                tab.selectedFiles[targetContentHolder.uniquePath] = targetContentHolder
+                                                tab.selectedFilesCount = 1
+                                            }
+                                            val foldersPresent = hasFolders || targetContentHolder.isFolder || tab.selectedFiles.values.any { it.isFolder }
+                                            if (foldersPresent) {
+                                                tab.toggleShareFolderCompressDialog(true)
+                                            } else {
+                                                tab.shareSelectedFiles(context)
+                                            }
+                                        }
+                                    )
+                                }
+                                BottomBarSelectionAction.OPEN_WITH.id -> {
+                                    QuickActionButton(
+                                        modifier = Modifier.weight(1f),
+                                        icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                                        label = stringResource(R.string.open_with),
+                                        onClick = {
+                                            tab.targetFile = targetContentHolder
+                                            onDismissRequest()
+                                            tab.toggleOpenWithDialog(true)
+                                        }
+                                    )
+                                }
+                                BottomBarSelectionAction.PROPERTIES.id -> {
+                                    QuickActionButton(
+                                        modifier = Modifier.weight(1f),
+                                        icon = Icons.Rounded.Info,
+                                        label = stringResource(R.string.file_properties),
+                                        onClick = {
+                                            onDismissRequest()
+                                            tab.toggleFilePropertiesDialog(true)
+                                        }
+                                    )
+                                }
+                                BottomBarSelectionAction.MORE.id -> {
+                                    QuickActionButton(
+                                        modifier = Modifier.weight(1f),
+                                        icon = Icons.Rounded.MoreHoriz,
+                                        label = stringResource(R.string.options),
+                                        onClick = { onDismissRequest() }
                                     )
                                 }
                             }
                         }
-                    }
-
-                    topActions.forEach { config ->
-                        RenderTopAction(config.id)
                     }
                 }
             }
 
-            Space(size = 6.dp)
-            HorizontalDivider()
+            Space(size = 8.dp)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 12.dp)
+                    .clip(RoundedCornerShape(SegmentedOuterRadius)),
+                verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap),
+            ) {
 
             if (isRecycleBin) {
                 FileOption(
@@ -560,6 +541,7 @@ fun FileOptionsMenuDialog(
                     Icons.AutoMirrored.Rounded.OpenInNew,
                     stringResource(R.string.open_with)
                 ) {
+                    tab.targetFile = targetContentHolder
                     onDismissRequest()
                     tab.toggleOpenWithDialog(true)
                 }
@@ -631,7 +613,7 @@ fun FileOptionsMenuDialog(
             if (targetFiles.isNotEmpty()) {
                 val allPinnedInTab = targetFiles.all { tab.isPinned(it) }
                 FileOption(
-                    Icons.Rounded.PushPin,
+                    Icons.Rounded.VerticalAlignTop,
                     if (allPinnedInTab) "Unpin from top" else "Pin to top"
                 ) {
                     onDismissRequest()
@@ -650,7 +632,7 @@ fun FileOptionsMenuDialog(
                 val allPinned = targetFiles.all { it.uniquePath in pinnedFiles }
                 if (allPinned) {
                     FileOption(
-                        Icons.Rounded.PushPin,
+                        Icons.Rounded.Dashboard,
                         stringResource(R.string.unpin_from_home_tab)
                     ) {
                         onDismissRequest()
@@ -659,7 +641,7 @@ fun FileOptionsMenuDialog(
                         tab.unselectAllFiles()
                     }
                 } else {
-                    FileOption(Icons.Rounded.PushPin, stringResource(R.string.pin_to_home_tab)) {
+                    FileOption(Icons.Rounded.Dashboard, stringResource(R.string.pin_to_home_tab)) {
                         onDismissRequest()
                         val oldList = globalClass.preferencesManager.pinnedFiles
                         globalClass.preferencesManager.pinnedFiles =
@@ -734,7 +716,9 @@ fun FileOptionsMenuDialog(
                     tab.unselectAllFiles()
                 }
                 if (targetContentHolder is LocalFileHolder) {
-                    if (!targetContentHolder.isFolder) {
+                    val isImageFile = targetContentHolder.extension.lowercase() in FileMimeType.imageFileType ||
+                        targetContentHolder.mimeType.startsWith("image/")
+                    if (!targetContentHolder.isFolder && isImageFile) {
                         FileOption(Icons.Rounded.Image, "Open in Image Viewer") {
                             onDismissRequest()
                             targetContentHolder.openFileWithPackage(
@@ -1062,36 +1046,94 @@ fun FileOptionsMenuDialog(
                     onDismissRequest()
                 }
             }
+            }
         }
     }
 }
 
 @Composable
-fun FileOption(
+private fun QuickActionButton(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    isError: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val containerColor = if (isError) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer
+    }
+    val contentColor = if (isError) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    }
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = containerColor,
+            contentColor = contentColor,
+            modifier = Modifier.size(40.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun FileOption(
     icon: ImageVector,
     text: String,
     highlight: Color = Color.Unspecified,
     onClick: () -> Unit
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable {
-                onClick()
-            }
-            .padding(vertical = 16.dp, horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val contentColor = if (highlight == Color.Unspecified) MaterialTheme.colorScheme.onSurface else highlight
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(SegmentedInnerRadius),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
-        Icon(
-            modifier = Modifier.size(21.dp),
-            imageVector = icon,
-            tint = if (highlight == Color.Unspecified) MaterialTheme.colorScheme.onSurface else highlight,
-            contentDescription = null
-        )
-        Space(size = 12.dp)
-        Text(
-            text = text,
-            color = if (highlight == Color.Unspecified) MaterialTheme.colorScheme.onSurface else highlight
-        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(vertical = 14.dp, horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                modifier = Modifier.size(21.dp),
+                imageVector = icon,
+                tint = contentColor,
+                contentDescription = null
+            )
+            Space(size = 12.dp)
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = contentColor
+            )
+        }
     }
 }

@@ -7,25 +7,31 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Transform
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSliderRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -49,7 +55,7 @@ import com.techflyers.compose.file.explorer.screen.viewer.pdf.operations.TargetI
 import kotlinx.coroutines.launch
 import java.io.File
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ConvertImageFormatDialog(
     show: Boolean,
@@ -154,6 +160,8 @@ fun ConvertImageFormatDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isProcessing) onDismissRequest() },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         icon = {
             Icon(
                 imageVector = Icons.Rounded.Transform,
@@ -165,7 +173,7 @@ fun ConvertImageFormatDialog(
         title = {
             Text(
                 text = if (isBatch) "Batch Convert Images" else "Convert Image Format",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                style = MaterialTheme.typography.headlineSmallEmphasized
             )
         },
         text = {
@@ -192,47 +200,53 @@ fun ConvertImageFormatDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(CircleShape)
                         )
                         Text(
                             text = "Converting images… ${(progress * 100).toInt()}%",
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            )
                         )
                     }
                 } else {
-                    // Built-in format selection cards
+                    // Built-in format selection using connected M3E ButtonGroup
+                    val formats = TargetImageFormat.entries
+                    val toggleColors = ToggleButtonDefaults.colors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TargetImageFormat.values().forEach { fmt ->
+                        formats.forEachIndexed { index, fmt ->
                             val selected = selectedExtension == fmt.extension
-                            Card(
-                                onClick = { selectedExtension = fmt.extension },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (selected)
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    else
-                                        MaterialTheme.colorScheme.surfaceContainer
-                                ),
-                                modifier = Modifier.weight(1f)
+                            val shapes = when (index) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                formats.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            }
+                            ToggleButton(
+                                checked = selected,
+                                onCheckedChange = { checked ->
+                                    if (checked) selectedExtension = fmt.extension
+                                },
+                                shapes = shapes,
+                                colors = toggleColors,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 42.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 12.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = fmt.name,
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = if (selected)
-                                            MaterialTheme.colorScheme.onPrimaryContainer
-                                        else
-                                            MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
+                                Text(
+                                    text = fmt.name,
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
@@ -274,21 +288,16 @@ fun ConvertImageFormatDialog(
 
                     // Quality slider for lossy formats
                     if (selectedExtension !in setOf("png", "bmp", "ico", "tiff", "tga", "qoi")) {
-                        Column {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("Quality", style = MaterialTheme.typography.bodyMedium)
-                                Text("${quality.toInt()}%", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                            }
-                            Slider(
-                                value = quality,
-                                onValueChange = { quality = it },
-                                valueRange = 20f..100f,
-                                steps = 16
-                            )
-                        }
+                        ExpressiveSliderRow(
+                            label = "Quality",
+                            value = quality,
+                            onValueChange = { quality = it },
+                            valueRange = 20f..100f,
+                            valueLabel = "${quality.toInt()}%",
+                            steps = 16,
+                            stepSize = 5f,
+                            showSteppers = true
+                        )
                     }
 
                     if (errorMessage != null) {
@@ -305,7 +314,7 @@ fun ConvertImageFormatDialog(
             if (!isProcessing) {
                 Button(
                     onClick = { startConversion() },
-                    shape = RoundedCornerShape(14.dp)
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text("Convert")
                 }
@@ -315,7 +324,7 @@ fun ConvertImageFormatDialog(
             if (!isProcessing) {
                 OutlinedButton(
                     onClick = onDismissRequest,
-                    shape = RoundedCornerShape(14.dp)
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text("Cancel")
                 }

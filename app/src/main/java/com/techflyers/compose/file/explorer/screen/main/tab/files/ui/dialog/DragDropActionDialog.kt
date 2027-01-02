@@ -2,8 +2,11 @@ package com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,6 +21,7 @@ import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.task.CopyTask
 import com.techflyers.compose.file.explorer.screen.main.tab.files.task.CopyTaskParameters
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DragDropActionDialog(tab: FilesTab) {
     val transfer = tab.pendingDropTransfer ?: return
@@ -38,10 +42,12 @@ fun DragDropActionDialog(tab: FilesTab) {
 
     AlertDialog(
         onDismissRequest = { tab.pendingDropTransfer = null },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
             Text(
                 text = stringResource(R.string.move_or_copy_title),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 fontWeight = FontWeight.Bold
             )
         },
@@ -65,7 +71,8 @@ fun DragDropActionDialog(tab: FilesTab) {
                         )
                         tab.unselectAllFiles()
                         tab.pendingDropTransfer = null
-                    }
+                    },
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text(stringResource(R.string.copy))
                 }
@@ -78,7 +85,8 @@ fun DragDropActionDialog(tab: FilesTab) {
                         )
                         tab.unselectAllFiles()
                         tab.pendingDropTransfer = null
-                    }
+                    },
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text(stringResource(R.string.move))
                 }
@@ -86,7 +94,8 @@ fun DragDropActionDialog(tab: FilesTab) {
         },
         dismissButton = {
             TextButton(
-                onClick = { tab.pendingDropTransfer = null }
+                onClick = { tab.pendingDropTransfer = null },
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text(stringResource(R.string.cancel))
             }
@@ -94,6 +103,7 @@ fun DragDropActionDialog(tab: FilesTab) {
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CopyHereConfirmationDialog(tab: FilesTab) {
     val transfer = tab.pendingCopyHereTransfer ?: return
@@ -130,10 +140,12 @@ fun CopyHereConfirmationDialog(tab: FilesTab) {
 
     AlertDialog(
         onDismissRequest = { tab.pendingCopyHereTransfer = null },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
             Text(
                 text = titleText,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLargeEmphasized,
                 fontWeight = FontWeight.Bold
             )
         },
@@ -160,7 +172,8 @@ fun CopyHereConfirmationDialog(tab: FilesTab) {
                                 transfer.onConfirmed?.invoke()
                                 tab.unselectAllFiles()
                                 tab.pendingCopyHereTransfer = null
-                            }
+                            },
+                            shapes = ButtonDefaults.shapes()
                         ) {
                             Text(stringResource(R.string.move))
                         }
@@ -173,7 +186,8 @@ fun CopyHereConfirmationDialog(tab: FilesTab) {
                                 transfer.onConfirmed?.invoke()
                                 tab.unselectAllFiles()
                                 tab.pendingCopyHereTransfer = null
-                            }
+                            },
+                            shapes = ButtonDefaults.shapes()
                         ) {
                             Text(stringResource(R.string.copy))
                         }
@@ -188,7 +202,8 @@ fun CopyHereConfirmationDialog(tab: FilesTab) {
                                 transfer.onConfirmed?.invoke()
                                 tab.unselectAllFiles()
                                 tab.pendingCopyHereTransfer = null
-                            }
+                            },
+                            shapes = ButtonDefaults.shapes()
                         ) {
                             Text(stringResource(R.string.copy))
                         }
@@ -201,7 +216,8 @@ fun CopyHereConfirmationDialog(tab: FilesTab) {
                                 transfer.onConfirmed?.invoke()
                                 tab.unselectAllFiles()
                                 tab.pendingCopyHereTransfer = null
-                            }
+                            },
+                            shapes = ButtonDefaults.shapes()
                         ) {
                             Text(stringResource(R.string.move))
                         }
@@ -216,7 +232,8 @@ fun CopyHereConfirmationDialog(tab: FilesTab) {
                                 transfer.onConfirmed?.invoke()
                                 tab.unselectAllFiles()
                                 tab.pendingCopyHereTransfer = null
-                            }
+                            },
+                            shapes = ButtonDefaults.shapes()
                         ) {
                             Text(stringResource(R.string.copy))
                         }
@@ -229,7 +246,8 @@ fun CopyHereConfirmationDialog(tab: FilesTab) {
                                 transfer.onConfirmed?.invoke()
                                 tab.unselectAllFiles()
                                 tab.pendingCopyHereTransfer = null
-                            }
+                            },
+                            shapes = ButtonDefaults.shapes()
                         ) {
                             Text(stringResource(R.string.move))
                         }
@@ -239,7 +257,8 @@ fun CopyHereConfirmationDialog(tab: FilesTab) {
         },
         dismissButton = {
             TextButton(
-                onClick = { tab.pendingCopyHereTransfer = null }
+                onClick = { tab.pendingCopyHereTransfer = null },
+                shapes = ButtonDefaults.shapes()
             ) {
                 Text(stringResource(R.string.cancel))
             }

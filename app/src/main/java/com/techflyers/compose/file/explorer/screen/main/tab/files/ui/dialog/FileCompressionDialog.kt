@@ -1,8 +1,9 @@
 package com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,15 +17,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSliderRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -121,6 +124,7 @@ private fun rebuildFileName(baseName: String, newExtension: String): String {
     return "$stripped.$newExtension"
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun FileCompressionDialog(
     show: Boolean,
@@ -203,11 +207,11 @@ fun FileCompressionDialog(
 
         Dialog(onDismissRequest = onDismissRequest) {
             Card(
-                shape = RoundedCornerShape(6.dp),
+                shape = RoundedCornerShape(28.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -220,8 +224,7 @@ fun FileCompressionDialog(
                         Text(
                             modifier = Modifier.fillMaxWidth(),
                             text = stringResource(R.string.create_archive),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.headlineSmallEmphasized,
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -240,11 +243,10 @@ fun FileCompressionDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Space(6.dp)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             COMPRESS_FORMATS.forEachIndexed { index, fmt ->
                                 FilterChip(
@@ -291,11 +293,10 @@ fun FileCompressionDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Space(6.dp)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 SPLIT_PRESETS.forEachIndexed { index, preset ->
                                     FilterChip(
@@ -326,7 +327,7 @@ fun FileCompressionDialog(
                                         },
                                         label = { Text("Part Size") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(6.dp),
+                                        shape = RoundedCornerShape(16.dp),
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         colors = TextFieldDefaults.colors(
                                             focusedIndicatorColor = Color.Transparent,
@@ -354,7 +355,7 @@ fun FileCompressionDialog(
                             onValueChange = { passwordInput = it },
                             label = { Text("Password (Optional)") },
                             singleLine = true,
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(16.dp),
                             visualTransformation = if (passwordVisible) VisualTransformation.None
                                                    else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -379,31 +380,18 @@ fun FileCompressionDialog(
                             val selectedIndex = remember(compressionLevel) {
                                 levelSteps.indexOf(compressionLevel).coerceAtLeast(0)
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Compression Level",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = levelNames[selectedIndex],
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            Slider(
+                            ExpressiveSliderRow(
+                                label = "Compression Level",
                                 value = selectedIndex.toFloat(),
                                 onValueChange = {
                                     val idx = it.toInt().coerceIn(0, levelSteps.lastIndex)
                                     compressionLevel = levelSteps[idx]
                                 },
                                 valueRange = 0f..(levelSteps.size - 1).toFloat(),
-                                steps = levelSteps.size - 2
+                                valueLabel = levelNames[selectedIndex],
+                                steps = levelSteps.size - 2,
+                                stepSize = 1f,
+                                showSteppers = true
                             )
                         }
                     }
@@ -444,7 +432,7 @@ fun FileCompressionDialog(
                                 }
                             },
                             enabled = error.isEmpty() && newNameInput.isNotBlank(),
-                            shape = RoundedCornerShape(6.dp)
+                            shapes = ButtonDefaults.shapes()
                         ) {
                             Text(
                                 text = stringResource(R.string.create),
@@ -455,7 +443,7 @@ fun FileCompressionDialog(
                         OutlinedButton(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = { onDismissRequest() },
-                            shape = RoundedCornerShape(6.dp)
+                            shapes = ButtonDefaults.shapes()
                         ) {
                             Text(
                                 text = stringResource(R.string.minimize),

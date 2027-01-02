@@ -47,7 +47,12 @@ import com.techflyers.compose.file.explorer.App.Companion.globalClass
 import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.common.isNot
 import com.techflyers.compose.file.explorer.common.trimToLastTwoSegments
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.Surface
 import com.techflyers.compose.file.explorer.common.ui.BottomSheetDialog
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.common.ui.Space
 import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.LocalFileHolder
@@ -211,6 +216,8 @@ fun BookmarksDialog(
                 }
                 LazyColumn(
                     state = listState,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     itemsIndexed(
@@ -218,8 +225,10 @@ fun BookmarksDialog(
                         key = { _, item -> item.uniquePath }
                     ) { index, item ->
                         ReorderableItem(reorderableState, key = item.uniquePath) { _ ->
-                        Column(
-                            Modifier.fillMaxWidth()
+                        Surface(
+                            shape = segmentedCardShape(index, bookmarks.size),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
@@ -313,11 +322,6 @@ fun BookmarksDialog(
                                     )
                                 }
                             }
-                            Space(size = 4.dp)
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 56.dp),
-                                thickness = 0.5.dp
-                            )
                         }
                         }
                     }

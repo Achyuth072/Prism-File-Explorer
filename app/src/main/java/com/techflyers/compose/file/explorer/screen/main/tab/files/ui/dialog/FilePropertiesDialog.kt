@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
@@ -82,12 +83,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -221,6 +223,7 @@ private fun serializeComparisonColumns(columns: List<String>): String {
     return arr.toString()
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DeleteComparisonItemDialog(
     target: ContentHolder?,
@@ -230,7 +233,14 @@ private fun DeleteComparisonItemDialog(
     target?.let { item ->
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(stringResource(R.string.delete)) },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    text = stringResource(R.string.delete),
+                    style = MaterialTheme.typography.headlineSmallEmphasized
+                )
+            },
             text = {
                 Text(
                     "Are you sure you want to delete \"${item.displayName}\" (${item.size.toFormattedSize()})?"
@@ -250,6 +260,7 @@ private fun DeleteComparisonItemDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FilePropertiesDialog(
     show: Boolean,
@@ -671,7 +682,14 @@ fun FilePropertiesDialog(
         pendingAlgoSwitch?.let { algo ->
             AlertDialog(
                 onDismissRequest = { pendingAlgoSwitch = null },
-                title = { Text("Switch Hash Algorithm to $algo?") },
+                shape = RoundedCornerShape(28.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                title = {
+                    Text(
+                        text = "Switch Hash Algorithm to $algo?",
+                        style = MaterialTheme.typography.headlineSmallEmphasized
+                    )
+                },
                 text = {
                     Text(
                         "Restart the comparison using $algo now. Would you like to use $algo only for this comparison or set it as your default?"
@@ -952,6 +970,7 @@ fun SavedDirectoryComparisonDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LoadingContent() {
     Column(
@@ -960,7 +979,7 @@ private fun LoadingContent() {
             .fillMaxWidth()
             .padding(24.dp)
     ) {
-        CircularProgressIndicator()
+        LoadingIndicator(modifier = Modifier.size(44.dp))
         Space(16.dp)
         Text(
             text = stringResource(R.string.analyzing_files),
@@ -1404,7 +1423,7 @@ private fun LazyListScope.checksumsAndDuplicatesLazyItems(
                             MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
                         }
                     ),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(20.dp)
                 ) {
                     Column(
                         modifier = Modifier
@@ -1536,7 +1555,7 @@ private fun DuplicateGroupCard(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
-        shape = RoundedCornerShape(8.dp)
+        shape = RoundedCornerShape(20.dp)
     ) {
         Column(
             modifier = Modifier
@@ -3093,7 +3112,14 @@ private fun WinMergeSpreadsheetTable(
     if (showBatchDeleteConfirm && selectedHolders.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { showBatchDeleteConfirm = false },
-            title = { Text(stringResource(R.string.delete)) },
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    text = stringResource(R.string.delete),
+                    style = MaterialTheme.typography.headlineSmallEmphasized
+                )
+            },
             text = {
                 Text("Are you sure you want to delete ${selectedHolders.size} selected items?")
             },
@@ -3139,12 +3165,12 @@ private fun PropertySection(
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow
             ),
-            shape = RoundedCornerShape(6.dp)
+            shape = RoundedCornerShape(20.dp)
         ) {
             Column(
                 modifier = Modifier
                     .block(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(20.dp),
                     )
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -3170,7 +3196,7 @@ fun PropertyRow(
                 .then(
                     if (onClick != null) {
                         Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .clickable(onClick = onClick)
                             .padding(vertical = 2.dp)
                     } else Modifier
@@ -3301,18 +3327,20 @@ fun AsyncPropertyRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 32.dp)
-                            .height(4.dp),
+                            .height(6.dp)
+                            .clip(CircleShape),
                         color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     )
                 } else {
                     LinearProgressIndicator(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 32.dp)
-                            .height(4.dp),
+                            .height(6.dp)
+                            .clip(CircleShape),
                         color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
@@ -3337,7 +3365,9 @@ fun AsyncPropertyRow(
                     if (progressText.isNotBlank()) {
                         Text(
                             text = progressText,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -3349,7 +3379,9 @@ fun AsyncPropertyRow(
                         }
                         Text(
                             text = etaText,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
                             color = MaterialTheme.colorScheme.primary
                         )
                     }

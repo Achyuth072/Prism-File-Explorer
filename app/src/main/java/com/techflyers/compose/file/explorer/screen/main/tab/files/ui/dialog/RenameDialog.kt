@@ -29,8 +29,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.FilterChip
@@ -105,6 +107,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RenameDialog(
     show: Boolean,
@@ -190,11 +193,11 @@ fun RenameDialog(
             ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(28.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                     ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column(
                         modifier = Modifier
@@ -206,8 +209,7 @@ fun RenameDialog(
                             Text(
                                 modifier = Modifier.fillMaxWidth(),
                                 text = stringResource(R.string.rename),
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.headlineSmallEmphasized,
                                 textAlign = TextAlign.Center,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -265,7 +267,7 @@ fun RenameDialog(
                                     onNext = { executeRename() },
                                     onGo = { executeRename() }
                                 ),
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 colors = TextFieldDefaults.colors(
                                     errorIndicatorColor = Color.Transparent,
                                     focusedIndicatorColor = Color.Transparent,
@@ -356,7 +358,7 @@ fun RenameDialog(
                                             }
                                         }
                                     ),
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     colors = TextFieldDefaults.colors(
                                         errorIndicatorColor = Color.Transparent,
                                         focusedIndicatorColor = Color.Transparent,
@@ -401,7 +403,7 @@ fun RenameDialog(
                                         onNext = { executeRename() },
                                         onGo = { executeRename() }
                                     ),
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     colors = TextFieldDefaults.colors(
                                         errorIndicatorColor = Color.Transparent,
                                         focusedIndicatorColor = Color.Transparent,
@@ -428,7 +430,7 @@ fun RenameDialog(
                                 onClick = {
                                     onDismissRequest()
                                 },
-                                shape = RoundedCornerShape(6.dp)
+                                shapes = ButtonDefaults.shapes()
                             ) {
                                 Text(
                                     text = stringResource(R.string.cancel),
@@ -440,7 +442,7 @@ fun RenameDialog(
                                 modifier = Modifier.weight(1f),
                                 onClick = executeRename,
                                 enabled = canRename,
-                                shape = RoundedCornerShape(6.dp)
+                                shapes = ButtonDefaults.shapes()
                             ) {
                                 Text(
                                     text = stringResource(R.string.rename),
@@ -460,7 +462,7 @@ fun RenameDialog(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AdvanceRenameDialog(
     tab: FilesTab,
@@ -579,8 +581,7 @@ fun AdvanceRenameDialog(
                     Text(
                         modifier = Modifier.fillMaxWidth(),
                         text = stringResource(R.string.batch_rename),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.headlineSmallEmphasized,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -776,61 +777,82 @@ fun AdvanceRenameDialog(
                             ExposedDropdownMenu(
                                 matchAnchorWidth = false,
                                 expanded = showSortingOptions,
-                                onDismissRequest = { showSortingOptions = false }
+                                onDismissRequest = { showSortingOptions = false },
+                                containerColor = Color.Transparent,
+                                tonalElevation = 0.dp,
+                                shadowElevation = 0.dp,
                             ) {
-                                DropdownMenuItem(
-                                    text = { Text(text = stringResource(R.string.name_a_z)) },
-                                    onClick = {
-                                        currentSortingOption =
-                                            globalClass.getString(R.string.name_a_z)
-                                        originalList.sortBy { it.first }
-                                        currentList.clear()
-                                        currentList.addAll(originalList)
-                                        isReady = false
-                                        showSortingOptions = false
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(text = stringResource(R.string.date_newer)) },
-                                    onClick = {
-                                        currentSortingOption =
-                                            globalClass.getString(R.string.date_newer)
-                                        originalList.sortByDescending { it.second.lastModified }
-                                        currentList.clear()
-                                        currentList.addAll(originalList)
-                                        isReady = false
-                                        showSortingOptions = false
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(text = stringResource(R.string.size_smaller)) },
-                                    onClick = {
-                                        currentSortingOption =
-                                            globalClass.getString(R.string.size_smaller)
-                                        originalList.sortBy { it.second.size }
-                                        currentList.clear()
-                                        currentList.addAll(originalList)
-                                        isReady = false
-                                        showSortingOptions = false
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(text = stringResource(R.string.type)) },
-                                    onClick = {
-                                        currentSortingOption = globalClass.getString(R.string.type)
-                                        originalList.sortWith { a, b ->
-                                            when {
-                                                a.second.isFolder && !b.second.isFolder -> -1
-                                                !a.second.isFolder && b.second.isFolder -> 1
-                                                else -> a.second.extension.compareTo(b.second.extension)
-                                            }
+                                val nameAZ = stringResource(R.string.name_a_z)
+                                val dateNewer = stringResource(R.string.date_newer)
+                                val sizeSmaller = stringResource(R.string.size_smaller)
+                                val typeLabel = stringResource(R.string.type)
+                                Column(verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)) {
+                                    SegmentedDropdownMenuItem(
+                                        text = { Text(text = nameAZ) },
+                                        index = 0,
+                                        count = 4,
+                                        selected = currentSortingOption == nameAZ,
+                                        onClick = {
+                                            currentSortingOption =
+                                                globalClass.getString(R.string.name_a_z)
+                                            originalList.sortBy { it.first }
+                                            currentList.clear()
+                                            currentList.addAll(originalList)
+                                            isReady = false
+                                            showSortingOptions = false
                                         }
-                                        currentList.clear()
-                                        currentList.addAll(originalList)
-                                        isReady = false
-                                        showSortingOptions = false
-                                    }
-                                )
+                                    )
+                                    SegmentedDropdownMenuItem(
+                                        text = { Text(text = dateNewer) },
+                                        index = 1,
+                                        count = 4,
+                                        selected = currentSortingOption == dateNewer,
+                                        onClick = {
+                                            currentSortingOption =
+                                                globalClass.getString(R.string.date_newer)
+                                            originalList.sortByDescending { it.second.lastModified }
+                                            currentList.clear()
+                                            currentList.addAll(originalList)
+                                            isReady = false
+                                            showSortingOptions = false
+                                        }
+                                    )
+                                    SegmentedDropdownMenuItem(
+                                        text = { Text(text = sizeSmaller) },
+                                        index = 2,
+                                        count = 4,
+                                        selected = currentSortingOption == sizeSmaller,
+                                        onClick = {
+                                            currentSortingOption =
+                                                globalClass.getString(R.string.size_smaller)
+                                            originalList.sortBy { it.second.size }
+                                            currentList.clear()
+                                            currentList.addAll(originalList)
+                                            isReady = false
+                                            showSortingOptions = false
+                                        }
+                                    )
+                                    SegmentedDropdownMenuItem(
+                                        text = { Text(text = typeLabel) },
+                                        index = 3,
+                                        count = 4,
+                                        selected = currentSortingOption == typeLabel,
+                                        onClick = {
+                                            currentSortingOption = globalClass.getString(R.string.type)
+                                            originalList.sortWith { a, b ->
+                                                when {
+                                                    a.second.isFolder && !b.second.isFolder -> -1
+                                                    !a.second.isFolder && b.second.isFolder -> 1
+                                                    else -> a.second.extension.compareTo(b.second.extension)
+                                                }
+                                            }
+                                            currentList.clear()
+                                            currentList.addAll(originalList)
+                                            isReady = false
+                                            showSortingOptions = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -944,7 +966,7 @@ fun AdvanceRenameDialog(
                     OutlinedButton(
                         modifier = Modifier.weight(1f),
                         onClick = onDismissRequest,
-                        shape = RoundedCornerShape(12.dp)
+                        shapes = ButtonDefaults.shapes()
                     ) {
                         Text(
                             text = stringResource(R.string.cancel),
@@ -973,7 +995,7 @@ fun AdvanceRenameDialog(
                             }
                         },
                         enabled = !isReady || conflicts.isEmpty(),
-                        shape = RoundedCornerShape(12.dp),
+                        shapes = ButtonDefaults.shapes(),
                         border = if (isReady) null else ButtonDefaults.outlinedButtonBorder(),
                         colors = if (isReady) ButtonDefaults.buttonColors() else ButtonDefaults.outlinedButtonColors()
                     ) {
@@ -990,10 +1012,11 @@ fun AdvanceRenameDialog(
     if (showInfo) {
         AlertDialog(
             onDismissRequest = { showInfo = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = {
                 Text(
                     text = stringResource(R.string.syntax),
-                    style = MaterialTheme.typography.headlineSmall
+                    style = MaterialTheme.typography.headlineSmallEmphasized
                 )
             },
             text = {
@@ -1005,7 +1028,7 @@ fun AdvanceRenameDialog(
             confirmButton = {
                 TextButton(
                     onClick = { showInfo = false },
-                    shape = RoundedCornerShape(8.dp)
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text(
                         text = stringResource(R.string.close),
@@ -1013,7 +1036,7 @@ fun AdvanceRenameDialog(
                     )
                 }
             },
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(28.dp)
         )
     }
 }
