@@ -27,7 +27,6 @@ data class VideoPlayerState(
     val isPlaying: Boolean = false,
     val isLoading: Boolean = true,
     val playerInstanceId: Int = 0,
-    val currentPosition: Long = 0L,
     val duration: Long = 0L,
     val playbackSpeed: Float = 1.0f,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,

@@ -1,5 +1,7 @@
 package com.techflyers.compose.file.explorer.screen.viewer.video.editor.ui
 
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSliderRow
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -1184,26 +1186,14 @@ internal fun LabeledSlider(
     lightText: Boolean = true
 ) {
     val labelColor = if (lightText) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurface
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(text = label, color = labelColor, style = MaterialTheme.typography.labelMedium)
-            Text(
-                text = valueText,
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Slider(
-            value = value.coerceIn(valueRange.start, valueRange.endInclusive),
-            onValueChange = onValueChange,
-            valueRange = valueRange,
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
+    ExpressiveSliderRow(
+        label = label,
+        value = value.coerceIn(valueRange.start, valueRange.endInclusive),
+        onValueChange = onValueChange,
+        valueRange = valueRange,
+        valueLabel = valueText,
+        labelColor = labelColor
+    )
 }
 
 internal fun formatEditorTime(ms: Long): String {

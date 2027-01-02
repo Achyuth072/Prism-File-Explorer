@@ -8,9 +8,14 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.media.AudioManager
 import android.net.Uri
+import android.os.SystemClock
 import android.util.TypedValue
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,6 +23,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -27,6 +34,22 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.advanceWavyPhase
+import com.techflyers.compose.file.explorer.common.ui.drawWavyActiveTrack
+import kotlinx.coroutines.flow.StateFlow
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.pressMorphClip
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import android.view.WindowManager
 import com.techflyers.compose.file.explorer.screen.viewer.media.MediaQueueManager
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +58,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -94,6 +118,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.Repeat
@@ -104,16 +129,17 @@ import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.SubtitlesOff
 import androidx.core.content.FileProvider
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -122,13 +148,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberSliderState
+import com.techflyers.compose.file.explorer.common.ui.PrismHaptics
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlin.math.roundToInt
 import com.techflyers.compose.file.explorer.common.ui.LocalAdaptiveLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -136,6 +169,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -179,12 +213,14 @@ import com.techflyers.compose.file.explorer.screen.viewer.video.model.MediaTrack
 import com.techflyers.compose.file.explorer.screen.viewer.video.model.SubtitleItem
 import com.techflyers.compose.file.explorer.screen.viewer.video.model.VideoPlayerState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.sin
 
 private val SPEED_OPTIONS = listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f)
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VideoPlayerScreen(
     videoUri: Uri,
@@ -222,7 +258,7 @@ fun VideoPlayerScreen(
             mediaUri = activeVideoUriForFallback,
             mimeType = VideoPlayerInstance.resolveVideoMimeTypeHint(activeVideoUriForFallback) ?: "video/*",
             title = playerState.title.ifBlank { activeVideoUriForFallback.lastPathSegment.orEmpty() },
-            startPositionMs = playerState.currentPosition,
+            startPositionMs = videoPlayerInstance.currentPositionMs.value,
             subtitleUris = orderedSubs
         )
         if (pluginIntent != null) {
@@ -474,7 +510,7 @@ fun VideoPlayerScreen(
         val dur = liveState.duration
         if (dur <= 0L) return
         isInteractingWithGestures = true
-        val startPos = liveState.currentPosition.coerceIn(0L, dur)
+        val startPos = videoPlayerInstance.currentPositionMs.value.coerceIn(0L, dur)
         seekStartPositionMs = startPos
         seekTargetPositionMs = startPos
         seekDeltaMs = 0L
@@ -583,11 +619,15 @@ fun VideoPlayerScreen(
                 AndroidView(
                     factory = { ctx ->
                         org.videolan.libvlc.util.VLCVideoLayout(ctx).also { layout ->
+                            layout.tag = playerState.playerInstanceId
                             videoPlayerInstance.attachVlcVideoLayout(layout)
                         }
                     },
                     update = { layout ->
-                        videoPlayerInstance.attachVlcVideoLayout(layout)
+                        if (layout.tag != playerState.playerInstanceId) {
+                            layout.tag = playerState.playerInstanceId
+                            videoPlayerInstance.attachVlcVideoLayout(layout)
+                        }
                     },
                     onRelease = { layout ->
                         videoPlayerInstance.detachVlcVideoLayout(layout)
@@ -660,6 +700,7 @@ fun VideoPlayerScreen(
                             player = activePlayer
                             useController = false
                             subtitleView?.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, playerState.subtitleTextSizeSp)
+                            tag = playerState.subtitleTextSizeSp
                         }
                     },
                     update = { view ->
@@ -668,7 +709,11 @@ fun VideoPlayerScreen(
                         if (view.player !== latestPlayer) {
                             view.player = latestPlayer
                         }
-                        view.subtitleView?.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, playerState.subtitleTextSizeSp)
+                        val targetSubtitleSize = playerState.subtitleTextSizeSp
+                        if (view.tag != targetSubtitleSize) {
+                            view.tag = targetSubtitleSize
+                            view.subtitleView?.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, targetSubtitleSize)
+                        }
                     },
                     modifier = Modifier
                         .fillMaxSize()
@@ -840,6 +885,7 @@ fun VideoPlayerScreen(
             if (!playerState.isInPictureInPicture && !isLocked) {
                 VideoControls(
                     state = playerState,
+                    currentPositionFlow = videoPlayerInstance.currentPositionMs,
                     visible = playerState.showControls && !playerState.isLoading,
                     isZoomed = { videoZoomScale > 1.01f },
                     onBackgroundTap = {
@@ -876,12 +922,12 @@ fun VideoPlayerScreen(
                     },
                     onSeekForward = {
                         val newPos =
-                            (playerState.currentPosition + 10000).coerceAtMost(playerState.duration)
+                            (videoPlayerInstance.currentPositionMs.value + 10000).coerceAtMost(playerState.duration)
                         videoPlayerInstance.seekTo(newPos)
                         interactionCount++
                     },
                     onSeekBackward = {
-                        val newPos = (playerState.currentPosition - 10000).coerceAtLeast(0)
+                        val newPos = (videoPlayerInstance.currentPositionMs.value - 10000).coerceAtLeast(0)
                         videoPlayerInstance.seekTo(newPos)
                         interactionCount++
                     },
@@ -1530,7 +1576,7 @@ fun VideoPlayerScreen(
                                         onClick = {
                                             videoPlayerInstance.switchToLibVlc(
                                                 context = context,
-                                                preservePositionMs = playerState.currentPosition,
+                                                preservePositionMs = videoPlayerInstance.currentPositionMs.value,
                                                 preserveIndex = playerState.currentPlaylistIndex
                                             )
                                         }
@@ -1570,7 +1616,7 @@ fun VideoPlayerScreen(
                                                     mediaUri = activeVideoUri,
                                                     mimeType = VideoPlayerInstance.resolveVideoMimeTypeHint(activeVideoUri) ?: "video/*",
                                                     title = playerState.title.ifBlank { activeVideoUri.lastPathSegment.orEmpty() },
-                                                    startPositionMs = playerState.currentPosition,
+                                                    startPositionMs = videoPlayerInstance.currentPositionMs.value,
                                                     subtitleUris = orderedSubs
                                                 )
                                                 if (pluginIntent != null) {
@@ -1653,8 +1699,7 @@ fun VideoPlayerScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(
-                        color = colorScheme.primary,
+                    ContainedLoadingIndicator(
                         modifier = Modifier.size(48.dp)
                     )
                 }
@@ -1906,6 +1951,7 @@ fun Modifier.videoPlayerGestureDetector(
 @Composable
 fun VideoControls(
     state: VideoPlayerState,
+    currentPositionFlow: StateFlow<Long>,
     visible: Boolean,
     isZoomed: () -> Boolean = { false },
     onBackgroundTap: () -> Unit,
@@ -2027,7 +2073,7 @@ fun VideoControls(
             )
         }
 
-        // Top bar with title and dynamic overflow menu
+        // Top bar with title, PiP, and overflow menu
         AnimatedVisibility(
             visible = visible,
             enter = slideInVertically(
@@ -2043,21 +2089,14 @@ fun VideoControls(
             TopBar(
                 playerState = state,
                 onBackPressed = onBackPressed,
-                onToggleMute = onToggleMute,
-                onSpeedChange = onSpeedChange,
-                onSelectDecoderMode = onSelectDecoderMode,
-                onSelectLibVlc = onSelectLibVlc,
                 onSpeedMenuExpandedChanged = onSpeedMenuExpandedChanged,
                 onRotateScreen = onRotateScreen,
                 onEnterPiP = onEnterPiP,
-                onPlaylistClick = onPlaylistClick,
-                onSubtitleClick = onSubtitleClick,
                 onOpenWith = onOpenWith,
                 onEditVideo = onEditVideo,
                 onShare = onShare,
                 onInfoClick = onInfoClick,
                 onDelete = onDelete,
-                onLock = onLock,
                 onToggleRepeat = onToggleRepeat,
                 showAutoplayToggle = showAutoplayToggle,
                 onToggleAutoplay = onToggleAutoplay,
@@ -2106,7 +2145,7 @@ fun VideoControls(
             )
         }
 
-        // Bottom progress bar
+        // Bottom progress bar and mpvEx-style action dock
         AnimatedVisibility(
             visible = visible,
             enter = slideInVertically(
@@ -2120,13 +2159,43 @@ fun VideoControls(
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
             BottomControls(
-                currentPosition = state.currentPosition,
+                currentPositionFlow = currentPositionFlow,
                 duration = state.duration,
                 onSeek = { pos ->
                     onSeek(pos)
                     onUserInteraction()
                 },
                 onSeekingChanged = onSeekingChanged,
+                playerState = state,
+                onSpeedChange = { speed ->
+                    onSpeedChange(speed)
+                    onUserInteraction()
+                },
+                onSelectDecoderMode = { mode ->
+                    onSelectDecoderMode(mode)
+                    onUserInteraction()
+                },
+                onSelectLibVlc = {
+                    onSelectLibVlc()
+                    onUserInteraction()
+                },
+                onSpeedMenuExpandedChanged = onSpeedMenuExpandedChanged,
+                onSubtitleClick = {
+                    onSubtitleClick()
+                    onUserInteraction()
+                },
+                onToggleMute = {
+                    onToggleMute()
+                    onUserInteraction()
+                },
+                onLock = {
+                    onLock()
+                    onUserInteraction()
+                },
+                onPlaylistClick = {
+                    onPlaylistClick()
+                    onUserInteraction()
+                },
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -2146,39 +2215,22 @@ private data class VideoTopBarAction(
 fun TopBar(
     playerState: VideoPlayerState,
     onBackPressed: () -> Unit,
-    onToggleMute: () -> Unit,
-    onSpeedChange: (Float) -> Unit,
-    onSelectDecoderMode: (VideoDecoderMode) -> Unit = {},
-    onSelectLibVlc: () -> Unit = {},
     onSpeedMenuExpandedChanged: (Boolean) -> Unit = {},
     onRotateScreen: () -> Unit,
     onEnterPiP: () -> Unit,
-    onPlaylistClick: () -> Unit,
-    onSubtitleClick: () -> Unit = {},
     onOpenWith: (() -> Unit)? = null,
     onEditVideo: () -> Unit = {},
     onShare: () -> Unit = {},
     onInfoClick: () -> Unit = {},
     onDelete: () -> Unit,
-    onLock: () -> Unit,
     onToggleRepeat: () -> Unit,
     showAutoplayToggle: Boolean = false,
     onToggleAutoplay: () -> Unit = {},
     onUserInteraction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var speedMenuExpanded by remember { mutableStateOf(false) }
-    var decoderMenuExpanded by remember { mutableStateOf(false) }
     var overflowMenuExpanded by remember { mutableStateOf(false) }
 
-    val speedDisplay = if (playerState.playbackSpeed == playerState.playbackSpeed.toLong().toFloat()) {
-        "${playerState.playbackSpeed.toInt()}\u00d7"
-    } else {
-        "${playerState.playbackSpeed}\u00d7"
-    }
-
-    val hasActiveSub = playerState.subtitlesEnabled &&
-        (playerState.selectedSubtitleUri != null || playerState.embeddedSubtitleTracks.any { it.isSelected })
     val repeatIcon = if (playerState.repeatMode == Player.REPEAT_MODE_ONE) {
         Icons.Rounded.RepeatOne
     } else {
@@ -2189,54 +2241,9 @@ fun TopBar(
         Player.REPEAT_MODE_ALL -> stringResource(R.string.loop_all)
         else -> stringResource(R.string.loop_off)
     }
-    val lockDesc = stringResource(R.string.lock_controls)
     val metadataDesc = stringResource(R.string.extended_metadata)
 
-    val isVlcActive = playerState.isUsingLibVlc || playerState.decoderMode == VideoDecoderMode.LIBVLC
-    val decoderBadge = when {
-        isVlcActive -> "VLC"
-        playerState.decoderMode == VideoDecoderMode.AUTO -> "AUTO"
-        else -> "HW"
-    }
-    val decoderLabel = when {
-        isVlcActive -> "Decoder: LibVLC (Software)"
-        playerState.decoderMode == VideoDecoderMode.AUTO -> "Decoder: Auto (HW → LibVLC)"
-        else -> "Decoder: Hardware (MediaCodec)"
-    }
-    val decoderIcon = when (playerState.decoderMode) {
-        VideoDecoderMode.AUTO -> if (playerState.isUsingLibVlc) Icons.Rounded.Memory else Icons.Rounded.AutoMode
-        VideoDecoderMode.LIBVLC -> Icons.Rounded.Memory
-        VideoDecoderMode.HARDWARE -> Icons.Rounded.DeveloperBoard
-    }
-
-    val allActions = buildList {
-        add(
-            VideoTopBarAction(
-                id = "speed",
-                label = "Playback Speed",
-                badgeText = speedDisplay,
-                icon = Icons.Default.Speed,
-                tint = if (playerState.playbackSpeed != 1.0f) colorScheme.primary else Color.White,
-                onClick = {
-                    speedMenuExpanded = true
-                    onSpeedMenuExpandedChanged(true)
-                    onUserInteraction()
-                }
-            )
-        )
-        add(
-            VideoTopBarAction(
-                id = "subtitles",
-                label = "Audio & Subtitles",
-                badgeText = if (hasActiveSub) "ON" else if (playerState.availableSubtitles.isNotEmpty()) "${playerState.availableSubtitles.size}" else null,
-                icon = if (playerState.subtitlesEnabled) Icons.Rounded.Subtitles else Icons.Rounded.SubtitlesOff,
-                tint = if (hasActiveSub) colorScheme.primary else Color.White,
-                onClick = {
-                    onSubtitleClick()
-                    onUserInteraction()
-                }
-            )
-        )
+    val overflowActions = buildList {
         if (showAutoplayToggle) {
             val autoplayEnabled = globalClass.preferencesManager.mediaQueueAutoplay
             add(
@@ -2256,20 +2263,6 @@ fun TopBar(
         }
         add(
             VideoTopBarAction(
-                id = "decoder",
-                label = decoderLabel,
-                badgeText = decoderBadge,
-                icon = decoderIcon,
-                tint = if (isVlcActive) colorScheme.primary else Color.White,
-                onClick = {
-                    decoderMenuExpanded = true
-                    onSpeedMenuExpandedChanged(true)
-                    onUserInteraction()
-                }
-            )
-        )
-        add(
-            VideoTopBarAction(
                 id = "rotate",
                 label = "Rotate Screen",
                 icon = Icons.AutoMirrored.Filled.RotateRight,
@@ -2281,59 +2274,12 @@ fun TopBar(
         )
         add(
             VideoTopBarAction(
-                id = "pip",
-                label = "Picture in Picture",
-                icon = Icons.Default.PictureInPicture,
-                onClick = {
-                    onEnterPiP()
-                    onUserInteraction()
-                }
-            )
-        )
-        if (playerState.playlist.size > 1) {
-            add(
-                VideoTopBarAction(
-                    id = "playlist",
-                    label = "Playlist (${playerState.playlist.size})",
-                    icon = Icons.Default.VideoLibrary,
-                    onClick = {
-                        onPlaylistClick()
-                        onUserInteraction()
-                    }
-                )
-            )
-        }
-        add(
-            VideoTopBarAction(
                 id = "repeat",
                 label = repeatDesc,
                 icon = repeatIcon,
                 tint = if (playerState.repeatMode != Player.REPEAT_MODE_OFF) colorScheme.primary else Color.White,
                 onClick = {
                     onToggleRepeat()
-                    onUserInteraction()
-                }
-            )
-        )
-        add(
-            VideoTopBarAction(
-                id = "mute",
-                label = if (playerState.isMuted) "Unmute Audio" else "Mute Audio",
-                icon = if (playerState.isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                tint = if (playerState.isMuted) colorScheme.primary else Color.White,
-                onClick = {
-                    onToggleMute()
-                    onUserInteraction()
-                }
-            )
-        )
-        add(
-            VideoTopBarAction(
-                id = "lock",
-                label = lockDesc,
-                icon = Icons.Rounded.LockOpen,
-                onClick = {
-                    onLock()
                     onUserInteraction()
                 }
             )
@@ -2389,6 +2335,7 @@ fun TopBar(
                 id = "delete",
                 label = "Delete Video",
                 icon = Icons.Default.Delete,
+                tint = colorScheme.error,
                 onClick = {
                     onDelete()
                     onUserInteraction()
@@ -2397,14 +2344,15 @@ fun TopBar(
         )
     }
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Black.copy(alpha = 0.85f),
-                        Color.Black.copy(alpha = 0.45f),
-                        Color.Transparent
+                    colorStops = arrayOf(
+                        0.0f to Color.Black.copy(alpha = 0.85f),
+                        0.55f to Color.Black.copy(alpha = 0.70f),
+                        0.78f to Color.Black.copy(alpha = 0.42f),
+                        1.0f to Color.Transparent
                     )
                 )
             )
@@ -2412,29 +2360,18 @@ fun TopBar(
                 WindowInsets.systemBars.union(WindowInsets.displayCutout)
                     .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
             )
-            .padding(horizontal = 4.dp, vertical = 4.dp)
+            .padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 36.dp)
     ) {
-        // Reserve 48.dp for Back button + almeno 120.dp for Title + 16.dp spacing = 184.dp
-        val availableActionsWidth = (maxWidth - 184.dp).coerceAtLeast(96.dp)
-        val totalSlots = (availableActionsWidth / 46.dp).toInt().coerceAtLeast(2)
-
-        val inlineActions: List<VideoTopBarAction>
-        val overflowActions: List<VideoTopBarAction>
-
-        if (allActions.size <= totalSlots) {
-            inlineActions = allActions
-            overflowActions = emptyList()
-        } else {
-            val inlineCount = (totalSlots - 1).coerceAtLeast(1)
-            inlineActions = allActions.take(inlineCount)
-            overflowActions = allActions.drop(inlineCount)
-        }
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBackPressed) {
+            IconButton(
+                onClick = onBackPressed,
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(Color.White.copy(alpha = 0.12f), CircleShape)
+            ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back",
@@ -2442,9 +2379,12 @@ fun TopBar(
                 )
             }
 
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Text(
                     text = playerState.title,
                     style = MaterialTheme.typography.titleMedium,
@@ -2456,196 +2396,89 @@ fun TopBar(
                 Text(
                     text = playerState.activeDecoderLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = Color.White.copy(alpha = 0.78f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
-            // Render fitting inline actions
-            inlineActions.forEach { action ->
-                if (action.id == "speed") {
-                    Box {
-                        Surface(
-                            onClick = action.onClick,
-                            shape = CircleShape,
-                            color = Color.Transparent
-                        ) {
-                            Text(
-                                text = speedDisplay,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = action.tint,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                            )
-                        }
-                        SpeedSelectionDropdownMenu(
-                            expanded = speedMenuExpanded,
-                            currentSpeed = playerState.playbackSpeed,
-                            onDismiss = {
-                                speedMenuExpanded = false
-                                onSpeedMenuExpandedChanged(false)
-                            },
-                            onSpeedSelected = { speed ->
-                                speedMenuExpanded = false
-                                onSpeedMenuExpandedChanged(false)
-                                onSpeedChange(speed)
-                            }
-                        )
-                    }
-                } else if (action.id == "decoder") {
-                    Box {
-                        Surface(
-                            onClick = action.onClick,
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (playerState.isUsingLibVlc || playerState.decoderMode == VideoDecoderMode.LIBVLC) {
-                                colorScheme.primary.copy(alpha = 0.22f)
-                            } else {
-                                Color.White.copy(alpha = 0.14f)
-                            },
-                            modifier = Modifier.padding(horizontal = 2.dp)
-                        ) {
-                            Text(
-                                text = action.badgeText ?: "AUTO",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = action.tint,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                            )
-                        }
-                        DecoderModeDropdownMenu(
-                            expanded = decoderMenuExpanded,
-                            currentMode = playerState.decoderMode,
-                            isUsingLibVlc = playerState.isUsingLibVlc,
-                            onDismiss = {
-                                decoderMenuExpanded = false
-                                onSpeedMenuExpandedChanged(false)
-                            },
-                            onModeSelected = { selectedMode ->
-                                decoderMenuExpanded = false
-                                onSpeedMenuExpandedChanged(false)
-                                onSelectDecoderMode(selectedMode)
-                            },
-                            onSelectLibVlc = {
-                                decoderMenuExpanded = false
-                                onSpeedMenuExpandedChanged(false)
-                                onSelectLibVlc()
-                            }
-                        )
-                    }
-                } else {
-                    IconButton(onClick = action.onClick) {
-                        Icon(
-                            imageVector = action.icon,
-                            contentDescription = action.label,
-                            tint = action.tint
-                        )
-                    }
-                }
+            IconButton(
+                onClick = {
+                    onEnterPiP()
+                    onUserInteraction()
+                },
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(Color.White.copy(alpha = 0.12f), CircleShape)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PictureInPicture,
+                    contentDescription = "Picture in Picture",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
             }
 
-            // Dynamic Hamburger / Overflow Menu for remaining actions
-            if (overflowActions.isNotEmpty()) {
-                Box {
-                    IconButton(
-                        onClick = {
-                            overflowMenuExpanded = true
-                            onSpeedMenuExpandedChanged(true)
-                            onUserInteraction()
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Menu,
-                            contentDescription = "More controls",
-                            tint = Color.White
-                        )
-                    }
+            Spacer(modifier = Modifier.width(6.dp))
 
-                    DropdownMenu(
-                        expanded = overflowMenuExpanded,
-                        onDismissRequest = {
-                            overflowMenuExpanded = false
-                            onSpeedMenuExpandedChanged(false)
-                        }
-                    ) {
-                        overflowActions.forEach { action ->
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = action.icon,
-                                        contentDescription = null,
-                                        tint = if (action.tint == Color.White) colorScheme.onSurface else action.tint,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                },
-                                text = {
-                                    Text(
-                                        text = action.label,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                },
-                                trailingIcon = action.badgeText?.let { badge ->
-                                    {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = colorScheme.primary.copy(alpha = 0.15f)
-                                        ) {
-                                            Text(
-                                                text = badge,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = colorScheme.primary,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                },
-                                onClick = {
-                                    overflowMenuExpanded = false
-                                    if (action.id != "speed" && action.id != "decoder") {
-                                        onSpeedMenuExpandedChanged(false)
-                                    }
-                                    action.onClick()
-                                }
-                            )
-                        }
-                    }
+            Box {
+                IconButton(
+                    onClick = {
+                        overflowMenuExpanded = true
+                        onSpeedMenuExpandedChanged(true)
+                        onUserInteraction()
+                    },
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(Color.White.copy(alpha = 0.12f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = "More controls",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
 
-                    if (inlineActions.none { it.id == "speed" }) {
-                        SpeedSelectionDropdownMenu(
-                            expanded = speedMenuExpanded,
-                            currentSpeed = playerState.playbackSpeed,
-                            onDismiss = {
-                                speedMenuExpanded = false
-                                onSpeedMenuExpandedChanged(false)
-                            },
-                            onSpeedSelected = { speed ->
-                                speedMenuExpanded = false
-                                onSpeedMenuExpandedChanged(false)
-                                onSpeedChange(speed)
-                            }
-                        )
+                SegmentedDropdownMenu(
+                    expanded = overflowMenuExpanded,
+                    onDismissRequest = {
+                        overflowMenuExpanded = false
+                        onSpeedMenuExpandedChanged(false)
                     }
-                    if (inlineActions.none { it.id == "decoder" }) {
-                        DecoderModeDropdownMenu(
-                            expanded = decoderMenuExpanded,
-                            currentMode = playerState.decoderMode,
-                            isUsingLibVlc = playerState.isUsingLibVlc,
-                            onDismiss = {
-                                decoderMenuExpanded = false
-                                onSpeedMenuExpandedChanged(false)
+                ) {
+                    overflowActions.forEachIndexed { index, action ->
+                        val isDelete = action.id == "delete"
+                        SegmentedDropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = action.label,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
                             },
-                            onModeSelected = { selectedMode ->
-                                decoderMenuExpanded = false
+                            onClick = {
+                                overflowMenuExpanded = false
                                 onSpeedMenuExpandedChanged(false)
-                                onSelectDecoderMode(selectedMode)
+                                action.onClick()
                             },
-                            onSelectLibVlc = {
-                                decoderMenuExpanded = false
-                                onSpeedMenuExpandedChanged(false)
-                                onSelectLibVlc()
+                            index = index,
+                            count = overflowActions.size,
+                            contentColor = if (isDelete) colorScheme.error else colorScheme.onSurface,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = action.icon,
+                                    contentDescription = null,
+                                    tint = if (isDelete) {
+                                        colorScheme.error
+                                    } else if (action.tint != Color.White) {
+                                        action.tint
+                                    } else {
+                                        colorScheme.onSurface
+                                    },
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
                         )
                     }
@@ -2673,70 +2506,54 @@ private fun DecoderModeDropdownMenu(
         Triple(VideoDecoderMode.AUTO, "Auto (HW first, LibVLC fallback)", Icons.Rounded.AutoMode),
         Triple(VideoDecoderMode.HARDWARE, "Hardware (MediaCodec)", Icons.Rounded.DeveloperBoard)
     )
-    DropdownMenu(
+    SegmentedDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss
     ) {
-        options.forEach { (mode, label, icon) ->
+        options.forEachIndexed { index, (mode, label, icon) ->
             val isSelected = !isUsingLibVlc && currentMode == mode
-            DropdownMenuItem(
+            SegmentedDropdownMenuItem(
+                text = {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                    )
+                },
+                onClick = { onModeSelected(mode) },
+                index = index,
+                count = options.size,
+                selected = isSelected,
                 leadingIcon = {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
-                },
-                text = {
-                    Text(
-                        text = label,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isSelected) colorScheme.primary else colorScheme.onSurface
-                    )
-                },
-                trailingIcon = if (isSelected) {
-                    {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                } else null,
-                onClick = { onModeSelected(mode) }
+                }
             )
         }
-        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+        Spacer(Modifier.height(6.dp))
         val isLibVlcSelected = isUsingLibVlc || currentMode == VideoDecoderMode.LIBVLC
-        DropdownMenuItem(
+        SegmentedDropdownMenuItem(
+            text = {
+                Text(
+                    text = if (vlcPluginReady) "LibVLC Plugin" else if (vlcInstalled) "LibVLC (SW)" else if (com.techflyers.compose.file.explorer.BuildConfig.ALLOW_RUNTIME_ENGINE_DOWNLOAD) "LibVLC (On-Demand…)" else "LibVLC Plugin…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isLibVlcSelected) FontWeight.Bold else FontWeight.Normal
+                )
+            },
+            onClick = onSelectLibVlc,
+            index = 0,
+            count = 1,
+            selected = isLibVlcSelected,
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Rounded.Memory,
                     contentDescription = null,
-                    tint = if (isLibVlcSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
-            },
-            text = {
-                Text(
-                    text = if (vlcPluginReady) "LibVLC Plugin" else if (vlcInstalled) "LibVLC (SW)" else if (com.techflyers.compose.file.explorer.BuildConfig.ALLOW_RUNTIME_ENGINE_DOWNLOAD) "LibVLC (On-Demand…)" else "LibVLC Plugin…",
-                    fontWeight = if (isLibVlcSelected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isLibVlcSelected) colorScheme.primary else colorScheme.onSurface
-                )
-            },
-            trailingIcon = if (isLibVlcSelected) {
-                {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            } else null,
-            onClick = onSelectLibVlc
+            }
         )
     }
 }
@@ -2748,41 +2565,35 @@ private fun SpeedSelectionDropdownMenu(
     onDismiss: () -> Unit,
     onSpeedSelected: (Float) -> Unit
 ) {
-    DropdownMenu(
+    SegmentedDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss
     ) {
-        SPEED_OPTIONS.forEach { speed ->
+        SPEED_OPTIONS.forEachIndexed { index, speed ->
             val isSelected = abs(currentSpeed - speed) < 0.01f
             val speedLabel = if (speed == speed.toLong().toFloat()) {
                 if (speed == 1.0f) "1\u00d7 (Normal)" else "${speed.toInt()}\u00d7"
             } else {
                 "${speed}\u00d7"
             }
-            DropdownMenuItem(
+            SegmentedDropdownMenuItem(
                 text = {
                     Text(
                         text = speedLabel,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isSelected) colorScheme.primary else colorScheme.onSurface
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                     )
                 },
-                trailingIcon = if (isSelected) {
-                    {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                } else null,
-                onClick = { onSpeedSelected(speed) }
+                onClick = { onSpeedSelected(speed) },
+                index = index,
+                count = SPEED_OPTIONS.size,
+                selected = isSelected
             )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CenterControls(
     isPlaying: Boolean,
@@ -2795,18 +2606,34 @@ fun CenterControls(
     onPlayNext: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val prevInteraction = remember { MutableInteractionSource() }
+    val replayInteraction = remember { MutableInteractionSource() }
+    val playInteraction = remember { MutableInteractionSource() }
+    val forwardInteraction = remember { MutableInteractionSource() }
+    val nextInteraction = remember { MutableInteractionSource() }
+
+    val playCornerRadius by animateDpAsState(
+        targetValue = if (isPlaying) 22.dp else 36.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "videoPlayPauseCorner"
+    )
+    val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(
             onClick = onPlayPrevious,
             enabled = hasPrevious,
+            interactionSource = prevInteraction,
             modifier = Modifier
                 .size(48.dp)
+                .pressMorphClip(prevInteraction, defaultRadius = 24.dp, pressedRadius = 14.dp)
                 .background(
-                    Color.Black.copy(alpha = if (hasPrevious) 0.6f else 0.2f),
+                    Color.Black.copy(alpha = if (hasPrevious) 0.56f else 0.2f),
                     CircleShape
                 )
         ) {
@@ -2820,10 +2647,12 @@ fun CenterControls(
 
         IconButton(
             onClick = onSeekBackward,
+            interactionSource = replayInteraction,
             modifier = Modifier
                 .size(48.dp)
+                .pressMorphClip(replayInteraction, defaultRadius = 24.dp, pressedRadius = 14.dp)
                 .background(
-                    Color.Black.copy(alpha = 0.6f),
+                    Color.Black.copy(alpha = 0.56f),
                     CircleShape
                 )
         ) {
@@ -2835,29 +2664,47 @@ fun CenterControls(
             )
         }
 
-        IconButton(
-            onClick = onPlayPause,
+        Box(
             modifier = Modifier
-                .size(64.dp)
-                .background(
-                    colorScheme.primary,
-                    CircleShape
+                .size(72.dp)
+                .pressMorphClip(
+                    interactionSource = playInteraction,
+                    shape = RoundedCornerShape(playCornerRadius.coerceAtLeast(16.dp)),
+                    pressedRadius = 18.dp
                 )
+                .background(colorScheme.primary)
+                .clickable(
+                    interactionSource = playInteraction,
+                    indication = androidx.compose.material3.ripple(),
+                    onClick = onPlayPause
+                ),
+            contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription = null,
-                tint = colorScheme.onPrimary,
-                modifier = Modifier.size(32.dp)
-            )
+            AnimatedContent(
+                targetState = isPlaying,
+                transitionSpec = {
+                    (scaleIn(initialScale = 0.72f, animationSpec = fastSpatial) + fadeIn(fastEffects)) togetherWith
+                        (scaleOut(targetScale = 0.72f, animationSpec = fastSpatial) + fadeOut(fastEffects))
+                },
+                label = "videoPlayPauseIcon"
+            ) { playing ->
+                Icon(
+                    imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    tint = colorScheme.onPrimary,
+                    modifier = Modifier.size(36.dp)
+                )
+            }
         }
 
         IconButton(
             onClick = onSeekForward,
+            interactionSource = forwardInteraction,
             modifier = Modifier
                 .size(48.dp)
+                .pressMorphClip(forwardInteraction, defaultRadius = 24.dp, pressedRadius = 14.dp)
                 .background(
-                    Color.Black.copy(alpha = 0.6f),
+                    Color.Black.copy(alpha = 0.56f),
                     CircleShape
                 )
         ) {
@@ -2872,10 +2719,12 @@ fun CenterControls(
         IconButton(
             onClick = onPlayNext,
             enabled = hasNext,
+            interactionSource = nextInteraction,
             modifier = Modifier
                 .size(48.dp)
+                .pressMorphClip(nextInteraction, defaultRadius = 24.dp, pressedRadius = 14.dp)
                 .background(
-                    Color.Black.copy(alpha = if (hasNext) 0.6f else 0.2f),
+                    Color.Black.copy(alpha = if (hasNext) 0.56f else 0.2f),
                     CircleShape
                 )
         ) {
@@ -2889,23 +2738,331 @@ fun CenterControls(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+internal data class VideoScrubberGeometry(
+    val clampedProgress: Float,
+    val activeX: Float,
+    val activeEnd: Float,
+    val inactiveStart: Float,
+    val thumbLeft: Float,
+    val shouldDrawActive: Boolean,
+    val shouldDrawInactive: Boolean,
+)
+
+internal fun computeVideoScrubberGeometry(
+    progress: Float,
+    trackWidth: Float,
+    thumbWidth: Float,
+    strokeWidth: Float,
+    gap: Float,
+): VideoScrubberGeometry {
+    val safeWidth = trackWidth.coerceAtLeast(0f)
+    val safeThumb = thumbWidth.coerceIn(0f, safeWidth)
+    val capRadius = (strokeWidth / 2f).coerceAtLeast(0f)
+    val clamped = if (progress.isNaN()) 0f else progress.coerceIn(0f, 1f)
+    val activeX = safeWidth * clamped
+    val effectiveGap = gap.coerceAtLeast(0f)
+    val activeEnd = (activeX - effectiveGap).coerceIn(0f, safeWidth)
+    val inactiveStart = (activeX + effectiveGap).coerceIn(0f, safeWidth)
+    val shouldDrawActive = clamped > 0f && activeEnd >= capRadius
+    val shouldDrawInactive = clamped < 1f && (safeWidth - inactiveStart) >= capRadius
+    val thumbLeft = (activeX - safeThumb / 2f).coerceIn(0f, (safeWidth - safeThumb).coerceAtLeast(0f))
+    return VideoScrubberGeometry(
+        clampedProgress = clamped,
+        activeX = activeX,
+        activeEnd = activeEnd,
+        inactiveStart = inactiveStart,
+        thumbLeft = thumbLeft,
+        shouldDrawActive = shouldDrawActive,
+        shouldDrawInactive = shouldDrawInactive,
+    )
+}
+
+internal fun interpolateScrubberProgress(
+    anchorPositionMs: Long,
+    elapsedSinceAnchorMs: Long,
+    durationMs: Long,
+    isPlaying: Boolean,
+    playbackSpeed: Float = 1f,
+    maxExtrapolationMs: Long = 500L,
+): Float {
+    if (durationMs <= 0L) return 0f
+    val clampedElapsed = if (isPlaying && playbackSpeed > 0f) {
+        elapsedSinceAnchorMs.coerceIn(0L, maxExtrapolationMs)
+    } else {
+        0L
+    }
+    val extrapolatedMs = anchorPositionMs.coerceAtLeast(0L) +
+        (clampedElapsed * playbackSpeed.coerceAtLeast(0f)).toLong()
+    return (extrapolatedMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+}
+
+internal fun shouldSnapScrubberAnchor(
+    previousAnchorMs: Long,
+    incomingPositionMs: Long,
+    discontinuityThresholdMs: Long = 1000L,
+): Boolean {
+    return abs(incomingPositionMs - previousAnchorMs) >= discontinuityThresholdMs ||
+        incomingPositionMs < previousAnchorMs
+}
+
+private val VideoScrubberHorizontalInset = 10.dp
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun VideoScrubberAndTime(
+    currentPositionFlow: StateFlow<Long>,
+    duration: Long,
+    isPlaying: Boolean,
+    playbackSpeed: Float,
+    onSeek: (Long) -> Unit,
+    onSeekingChanged: (Boolean) -> Unit,
+) {
+    val currentPosition by currentPositionFlow.collectAsState()
+    val haptic = LocalHapticFeedback.current
+    var isDragging by remember { mutableStateOf(false) }
+    var pendingSeekPosition by remember { mutableLongStateOf(0L) }
+    var hasUncommittedSeek by remember { mutableStateOf(false) }
+    var lastHapticStep by remember { mutableIntStateOf(-1) }
+
+    var anchorPositionMs by remember { mutableLongStateOf(currentPosition) }
+    var anchorRealtimeMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    val wavePhase = remember { mutableFloatStateOf(0f) }
+    val interpolatedProgress = remember {
+        mutableFloatStateOf(
+            interpolateScrubberProgress(
+                anchorPositionMs = currentPosition,
+                elapsedSinceAnchorMs = 0L,
+                durationMs = duration,
+                isPlaying = false,
+                playbackSpeed = playbackSpeed,
+            )
+        )
+    }
+
+    LaunchedEffect(currentPosition, duration, playbackSpeed, isPlaying) {
+        if (hasUncommittedSeek && abs(currentPosition - pendingSeekPosition) < 1000L) {
+            hasUncommittedSeek = false
+        }
+        val snapped = shouldSnapScrubberAnchor(anchorPositionMs, currentPosition)
+        anchorPositionMs = currentPosition
+        anchorRealtimeMs = SystemClock.elapsedRealtime()
+        if (snapped || !isPlaying || duration <= 0L) {
+            interpolatedProgress.floatValue = interpolateScrubberProgress(
+                anchorPositionMs = currentPosition,
+                elapsedSinceAnchorMs = 0L,
+                durationMs = duration,
+                isPlaying = false,
+                playbackSpeed = playbackSpeed,
+            )
+        }
+    }
+
+    val dragProgress = if (duration > 0L) (pendingSeekPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
+    val displayPosition = when {
+        isDragging || hasUncommittedSeek -> pendingSeekPosition
+        else -> currentPosition
+    }
+
+    val syncedProgress = if (duration > 0L) (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
+    val sliderState = rememberSliderState(value = if (isDragging || hasUncommittedSeek) dragProgress else syncedProgress)
+    LaunchedEffect(currentPosition, duration, isDragging, hasUncommittedSeek) {
+        if (!isDragging) {
+            sliderState.value = if (hasUncommittedSeek) dragProgress else interpolatedProgress.floatValue
+        }
+    }
+
+    val hasVisibleProgress by remember { derivedStateOf { interpolatedProgress.floatValue > 0.005f } }
+    val shouldShowWave = isPlaying && !isDragging && !hasUncommittedSeek && hasVisibleProgress
+    val waveAmplitudeFactor by animateFloatAsState(
+        targetValue = if (shouldShowWave) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "videoWaveAmplitude"
+    )
+    val thumbInteractionFraction by animateFloatAsState(
+        targetValue = if (isDragging) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "videoThumbInteraction"
+    )
+
+    // Single frame-locked loop updates both interpolated progress and wave phase in Draw phase.
+    LaunchedEffect(isPlaying, isDragging, hasUncommittedSeek, duration, playbackSpeed) {
+        if (!isPlaying || isDragging || hasUncommittedSeek || duration <= 0L) return@LaunchedEffect
+        var lastTimeNanos = withFrameNanos { it }
+        while (true) {
+            val nowNanos = withFrameNanos { it }
+            val dt = ((nowNanos - lastTimeNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
+            lastTimeNanos = nowNanos
+            wavePhase.floatValue = advanceWavyPhase(wavePhase.floatValue, dt)
+            val elapsedMs = (SystemClock.elapsedRealtime() - anchorRealtimeMs).coerceAtLeast(0L)
+            interpolatedProgress.floatValue = interpolateScrubberProgress(
+                anchorPositionMs = anchorPositionMs,
+                elapsedSinceAnchorMs = elapsedMs,
+                durationMs = duration,
+                isPlaying = true,
+                playbackSpeed = playbackSpeed,
+            )
+        }
+    }
+
+    val wavePath = remember { Path() }
+    val primaryColor = colorScheme.primary
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(38.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(28.dp)
+                .padding(horizontal = VideoScrubberHorizontalInset)
+        ) {
+            val centerY = size.height / 2f
+            val strokePx = 6.dp.toPx()
+            val gapPx = 4.dp.toPx() * thumbInteractionFraction
+            // Thumb morph: 8.dp circle when idle -> 24.dp-tall vertical pill when interacting
+            val thumbWidthPx = 8.dp.toPx() + (5.dp.toPx() - 8.dp.toPx()) * thumbInteractionFraction
+            val thumbHeightPx = 8.dp.toPx() + (24.dp.toPx() - 8.dp.toPx()) * thumbInteractionFraction
+            val activeProgress = if (isDragging || hasUncommittedSeek) dragProgress else interpolatedProgress.floatValue
+            val geom = computeVideoScrubberGeometry(
+                progress = activeProgress,
+                trackWidth = size.width,
+                thumbWidth = thumbWidthPx,
+                strokeWidth = strokePx,
+                gap = gapPx,
+            )
+
+            if (geom.shouldDrawInactive) {
+                drawLine(
+                    color = Color.White.copy(alpha = 0.28f),
+                    start = Offset(geom.inactiveStart, centerY),
+                    end = Offset(size.width, centerY),
+                    strokeWidth = strokePx,
+                    cap = StrokeCap.Round
+                )
+            }
+
+            if (geom.shouldDrawActive) {
+                drawWavyActiveTrack(
+                    activeEnd = geom.activeEnd,
+                    centerY = centerY,
+                    strokeWidth = strokePx,
+                    amplitudePx = 3.dp.toPx() * waveAmplitudeFactor,
+                    phase = wavePhase.floatValue,
+                    color = primaryColor,
+                    path = wavePath,
+                )
+            }
+
+            drawRoundRect(
+                color = primaryColor,
+                topLeft = Offset(
+                    x = geom.thumbLeft,
+                    y = centerY - thumbHeightPx / 2f
+                ),
+                size = Size(thumbWidthPx, thumbHeightPx),
+                cornerRadius = CornerRadius(thumbWidthPx / 2f, thumbWidthPx / 2f)
+            )
+        }
+
+        Slider(
+            state = sliderState,
+            onValueChange = { value ->
+                if (!isDragging) {
+                    isDragging = true
+                    onSeekingChanged(true)
+                }
+                pendingSeekPosition = (value * duration).toLong()
+                val step = (value * 50f).roundToInt()
+                if (step != lastHapticStep) {
+                    lastHapticStep = step
+                    haptic.performHapticFeedback(PrismHaptics.sliderTick)
+                }
+            },
+            onValueChangeFinished = {
+                hasUncommittedSeek = true
+                anchorPositionMs = pendingSeekPosition
+                anchorRealtimeMs = SystemClock.elapsedRealtime()
+                interpolatedProgress.floatValue = if (duration > 0L) {
+                    (pendingSeekPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+                } else 0f
+                onSeek(pendingSeekPosition)
+                isDragging = false
+                lastHapticStep = -1
+                onSeekingChanged(false)
+            },
+            modifier = Modifier.fillMaxWidth(),
+            colors = SliderDefaults.colors(
+                thumbColor = Color.Transparent,
+                activeTrackColor = Color.Transparent,
+                inactiveTrackColor = Color.Transparent
+            )
+        )
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = displayPosition.toFormattedTime(),
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            color = Color.White
+        )
+        Text(
+            text = duration.toFormattedTime(),
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            color = Color.White
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BottomControls(
-    currentPosition: Long,
+    currentPositionFlow: StateFlow<Long>,
     duration: Long,
     onSeek: (Long) -> Unit,
     onSeekingChanged: (Boolean) -> Unit = {},
+    playerState: VideoPlayerState,
+    onSpeedChange: (Float) -> Unit,
+    onSelectDecoderMode: (VideoDecoderMode) -> Unit,
+    onSelectLibVlc: () -> Unit,
+    onSpeedMenuExpandedChanged: (Boolean) -> Unit,
+    onSubtitleClick: () -> Unit,
+    onToggleMute: () -> Unit,
+    onLock: () -> Unit,
+    onPlaylistClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var speedMenuExpanded by remember { mutableStateOf(false) }
+    var decoderMenuExpanded by remember { mutableStateOf(false) }
+
+    val speedDisplay = if (playerState.playbackSpeed == playerState.playbackSpeed.toLong().toFloat()) {
+        "${playerState.playbackSpeed.toInt()}\u00d7"
+    } else {
+        "${playerState.playbackSpeed}\u00d7"
+    }
+    val isSpeedActive = abs(playerState.playbackSpeed - 1.0f) > 0.01f
+    val isVlcActive = playerState.isUsingLibVlc || playerState.decoderMode == VideoDecoderMode.LIBVLC
+    val decoderBadge = when {
+        isVlcActive -> "VLC"
+        playerState.decoderMode == VideoDecoderMode.AUTO -> "AUTO"
+        else -> "HW"
+    }
+    val hasActiveSub = playerState.subtitlesEnabled &&
+        (playerState.selectedSubtitleUri != null || playerState.embeddedSubtitleTracks.any { it.isSelected })
+
     Column(
         modifier = modifier
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
                         Color.Transparent,
-                        Color.Black.copy(alpha = 0.45f),
-                        Color.Black.copy(alpha = 0.85f)
+                        Color.Black.copy(alpha = 0.18f),
+                        Color.Black.copy(alpha = 0.50f),
+                        Color.Black.copy(alpha = 0.78f)
                     )
                 )
             )
@@ -2913,62 +3070,181 @@ fun BottomControls(
                 WindowInsets.systemBars.union(WindowInsets.displayCutout)
                     .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
             )
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 10.dp)
     ) {
-        var isDragging by remember { mutableStateOf(false) }
-        var pendingSeekPosition by remember { mutableLongStateOf(0L) }
-        var hasUncommittedSeek by remember { mutableStateOf(false) }
-
-        val displayPosition = when {
-            isDragging || hasUncommittedSeek -> pendingSeekPosition
-            else -> currentPosition
-        }
-
-        val progress = if (duration > 0) displayPosition.toFloat() / duration.toFloat() else 0f
-
-        LaunchedEffect(currentPosition) {
-            if (hasUncommittedSeek && abs(currentPosition - pendingSeekPosition) < 1000) {
-                hasUncommittedSeek = false
-            }
-        }
-
-        Slider(
-            value = progress,
-            onValueChange = { value ->
-                if (!isDragging) {
-                    isDragging = true
-                    onSeekingChanged(true)
-                }
-                pendingSeekPosition = (value * duration).toLong()
-            },
-            onValueChangeFinished = {
-                hasUncommittedSeek = true
-                onSeek(pendingSeekPosition)
-                isDragging = false
-                onSeekingChanged(false)
-            },
-            modifier = Modifier.fillMaxWidth(),
-            colors = SliderDefaults.colors(
-                thumbColor = colorScheme.primary,
-                activeTrackColor = colorScheme.primary,
-                inactiveTrackColor = Color.White.copy(alpha = 0.3f)
-            )
+        VideoScrubberAndTime(
+            currentPositionFlow = currentPositionFlow,
+            duration = duration,
+            isPlaying = playerState.isPlaying,
+            playbackSpeed = playerState.playbackSpeed,
+            onSeek = onSeek,
+            onSeekingChanged = onSeekingChanged,
         )
 
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Uniform tonal action bar (mpvEx-inspired: Speed · Subtitles · Decoder | Mute · Lock · Playlist)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = displayPosition.toFormattedTime(),
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White
-            )
-            Text(
-                text = duration.toFormattedTime(),
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Speed pill
+                Box {
+                    Surface(
+                        onClick = {
+                            speedMenuExpanded = true
+                            onSpeedMenuExpandedChanged(true)
+                        },
+                        shape = CircleShape,
+                        color = if (isSpeedActive) colorScheme.primary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.14f),
+                        modifier = Modifier.heightIn(min = 40.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = speedDisplay,
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isSpeedActive) colorScheme.primary else Color.White
+                            )
+                        }
+                    }
+                    SpeedSelectionDropdownMenu(
+                        expanded = speedMenuExpanded,
+                        currentSpeed = playerState.playbackSpeed,
+                        onDismiss = {
+                            speedMenuExpanded = false
+                            onSpeedMenuExpandedChanged(false)
+                        },
+                        onSpeedSelected = { speed ->
+                            speedMenuExpanded = false
+                            onSpeedMenuExpandedChanged(false)
+                            onSpeedChange(speed)
+                        }
+                    )
+                }
+
+                // Decoder pill
+                Box {
+                    Surface(
+                        onClick = {
+                            decoderMenuExpanded = true
+                            onSpeedMenuExpandedChanged(true)
+                        },
+                        shape = CircleShape,
+                        color = if (isVlcActive) colorScheme.primary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.14f),
+                        modifier = Modifier.heightIn(min = 40.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = decoderBadge,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isVlcActive) colorScheme.primary else Color.White
+                            )
+                        }
+                    }
+                    DecoderModeDropdownMenu(
+                        expanded = decoderMenuExpanded,
+                        currentMode = playerState.decoderMode,
+                        isUsingLibVlc = playerState.isUsingLibVlc,
+                        onDismiss = {
+                            decoderMenuExpanded = false
+                            onSpeedMenuExpandedChanged(false)
+                        },
+                        onModeSelected = { mode ->
+                            decoderMenuExpanded = false
+                            onSpeedMenuExpandedChanged(false)
+                            onSelectDecoderMode(mode)
+                        },
+                        onSelectLibVlc = {
+                            decoderMenuExpanded = false
+                            onSpeedMenuExpandedChanged(false)
+                            onSelectLibVlc()
+                        }
+                    )
+                }
+
+                // Subtitles toggle button
+                IconButton(
+                    onClick = onSubtitleClick,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(
+                            if (hasActiveSub) colorScheme.primary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.14f),
+                            CircleShape
+                        )
+                ) {
+                    Icon(
+                        imageVector = if (playerState.subtitlesEnabled) Icons.Rounded.Subtitles else Icons.Rounded.SubtitlesOff,
+                        contentDescription = "Audio & Subtitles",
+                        tint = if (hasActiveSub) colorScheme.primary else Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (playerState.playlist.size > 1) {
+                    IconButton(
+                        onClick = onPlaylistClick,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(Color.White.copy(alpha = 0.14f), CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.VideoLibrary,
+                            contentDescription = "Playlist (${playerState.playlist.size})",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onToggleMute,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(
+                            if (playerState.isMuted) colorScheme.primary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.14f),
+                            CircleShape
+                        )
+                ) {
+                    Icon(
+                        imageVector = if (playerState.isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = if (playerState.isMuted) "Unmute Audio" else "Mute Audio",
+                        tint = if (playerState.isMuted) colorScheme.primary else Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = onLock,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(Color.White.copy(alpha = 0.14f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.LockOpen,
+                        contentDescription = stringResource(R.string.lock_controls),
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -2994,6 +3270,7 @@ fun VideoPlaylistSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun VideoPlaylistContent(
     playlist: List<Uri>,
@@ -3008,108 +3285,103 @@ private fun VideoPlaylistContent(
             listState.animateScrollToItem(currentIndex.coerceIn(0, playlist.lastIndex))
         }
     }
-    run {
-        Column(
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 20.dp)
+    ) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 16.dp)
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.VideoLibrary,
-                        contentDescription = null,
-                        tint = colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Playlist (${playlist.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close"
-                    )
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.VideoLibrary,
+                    contentDescription = null,
+                    tint = colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Playlist (${playlist.size})",
+                    style = MaterialTheme.typography.titleLargeEmphasized
+                )
             }
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Close"
+                )
+            }
+        }
 
-            HorizontalDivider(
-                color = colorScheme.onSurface.copy(alpha = 0.1f)
-            )
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
+        ) {
+            itemsIndexed(playlist) { index, trackUri ->
+                val isCurrentTrack = index == currentIndex
+                val shape = segmentedCardShape(index, playlist.size)
+                val interactionSource = remember { MutableInteractionSource() }
+                val trackName = trackUri.lastPathSegment
+                    ?.substringAfterLast('/')
+                    ?: "Video ${index + 1}"
 
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
-            ) {
-                itemsIndexed(playlist) { index, trackUri ->
-                    val isCurrentTrack = index == currentIndex
-                    val trackName = trackUri.lastPathSegment
-                        ?.substringAfterLast('/')
-                        ?: "Video ${index + 1}"
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onItemClick(index) }
-                            .background(
-                                if (isCurrentTrack) colorScheme.primary.copy(alpha = 0.15f)
-                                else Color.Transparent
-                            )
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pressMorphClip(interactionSource, shape)
+                        .clipSegmented(shape)
+                        .background(
+                            if (isCurrentTrack) colorScheme.secondaryContainer
+                            else colorScheme.surfaceContainerHigh
+                        )
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = androidx.compose.material3.ripple(),
+                            onClick = { onItemClick(index) }
+                        )
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier.size(32.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
-                            modifier = Modifier.size(32.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isCurrentTrack) {
-                                Icon(
-                                    imageVector = Icons.Default.Movie,
-                                    contentDescription = null,
-                                    tint = colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            } else {
-                                Text(
-                                    text = "${index + 1}",
-                                    color = colorScheme.onSurface.copy(alpha = 0.5f),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
+                        if (isCurrentTrack) {
+                            Icon(
+                                imageVector = Icons.Default.Movie,
+                                contentDescription = null,
+                                tint = colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        } else {
+                            Text(
+                                text = "${index + 1}",
+                                color = colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                textAlign = TextAlign.Center
+                            )
                         }
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Text(
-                            text = trackName,
-                            color = if (isCurrentTrack) colorScheme.primary else colorScheme.onSurface,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (isCurrentTrack) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
                     }
 
-                    if (index < playlist.lastIndex) {
-                        HorizontalDivider(
-                            color = colorScheme.onSurface.copy(alpha = 0.05f),
-                            modifier = Modifier.padding(horizontal = 16.dp)
-                        )
-                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    Text(
+                        text = trackName,
+                        color = if (isCurrentTrack) colorScheme.onSecondaryContainer else colorScheme.onSurface,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (isCurrentTrack) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -3147,6 +3419,7 @@ fun VideoSubtitleSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun VideoSubtitleContent(
     state: VideoPlayerState,
@@ -3191,8 +3464,7 @@ private fun VideoSubtitleContent(
                     Column {
                         Text(
                             text = "Audio & Subtitles",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            style = MaterialTheme.typography.titleLargeEmphasized
                         )
                         Text(
                             text = if (state.availableSubtitles.isEmpty())
@@ -3235,16 +3507,40 @@ private fun VideoSubtitleContent(
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(modifier = Modifier.height(6.dp))
+                val sizeToggleColors = ToggleButtonDefaults.colors(
+                    containerColor = colorScheme.surfaceContainerHigh,
+                    contentColor = colorScheme.onSurfaceVariant,
+                    checkedContainerColor = colorScheme.secondaryContainer,
+                    checkedContentColor = colorScheme.onSecondaryContainer
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    textSizes.forEach { (label, sizeSp) ->
-                        FilterChip(
-                            selected = state.subtitleTextSizeSp == sizeSp,
-                            onClick = { onChangeTextSize(sizeSp) },
-                            label = { Text(label, style = MaterialTheme.typography.labelSmall) }
-                        )
+                    textSizes.forEachIndexed { index, (label, sizeSp) ->
+                        val shapes = when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            textSizes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        }
+                        ToggleButton(
+                            checked = state.subtitleTextSizeSp == sizeSp,
+                            onCheckedChange = { if (it) onChangeTextSize(sizeSp) },
+                            shapes = shapes,
+                            colors = sizeToggleColors,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 38.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -3317,6 +3613,7 @@ private fun VideoSubtitleContent(
             ) {
                 OutlinedButton(
                     onClick = onBrowseExternalSubtitle,
+                    shape = CircleShape,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
@@ -3442,18 +3739,27 @@ private fun TrackOptionRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = segmentedCardShape(0, 1, outerRadius = 12.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .background(if (selected) colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 2.dp)
+            .pressMorphClip(interactionSource, shape)
+            .clipSegmented(shape)
+            .background(if (selected) colorScheme.secondaryContainer else colorScheme.surfaceContainerHigh)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (selected) colorScheme.primary else colorScheme.onSurfaceVariant,
+            tint = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(12.dp))
@@ -3461,7 +3767,7 @@ private fun TrackOptionRow(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) colorScheme.primary else colorScheme.onSurface,
+            color = if (selected) colorScheme.onSecondaryContainer else colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -3470,7 +3776,7 @@ private fun TrackOptionRow(
             Icon(
                 imageVector = Icons.Rounded.CheckCircle,
                 contentDescription = null,
-                tint = colorScheme.primary,
+                tint = colorScheme.onSecondaryContainer,
                 modifier = Modifier.size(18.dp)
             )
         }

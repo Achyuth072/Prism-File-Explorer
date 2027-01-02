@@ -1,4 +1,7 @@
-@file:kotlin.OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:kotlin.OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
+)
 
 package com.techflyers.compose.file.explorer.screen.viewer.audio.ui
 
@@ -9,22 +12,35 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import com.techflyers.compose.file.explorer.common.copyToClipboard
 import com.techflyers.compose.file.explorer.common.showMsg
+import com.techflyers.compose.file.explorer.common.ui.drawWavyActiveTrack
+import com.techflyers.compose.file.explorer.common.ui.rememberWavyProgressPhase
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -33,6 +49,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -43,6 +60,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,6 +80,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.ContentCopy
@@ -88,31 +107,37 @@ import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Share
 import com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog.ExtendedMetadataSheet
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -130,10 +155,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import com.techflyers.compose.file.explorer.common.ui.PrismHaptics
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.isActive
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -157,7 +193,13 @@ import androidx.media3.common.Player
 import androidx.palette.graphics.Palette
 import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.common.toFormattedTime
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
 import com.techflyers.compose.file.explorer.common.ui.Space
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.pressMorphClip
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.viewer.audio.AudioPlayerInstance
 import com.techflyers.compose.file.explorer.screen.viewer.audio.model.AudioMetadata
 import com.techflyers.compose.file.explorer.screen.viewer.audio.model.AudioPlayerColorScheme
@@ -168,9 +210,8 @@ import com.techflyers.compose.file.explorer.screen.viewer.media.vlc.VlcEngine
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
 import com.techflyers.compose.file.explorer.common.ui.LocalAdaptiveLayout
+import com.techflyers.compose.file.explorer.common.ui.SegmentedPicker
 import kotlin.math.abs
 
 @Composable
@@ -689,24 +730,13 @@ fun MusicPlayerScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Top controls
+                // Top controls (minimal PixelPlayer hierarchy: Close · optional label · MoreVert)
                 TopControls(
-                    onEqualizerClick = {
-                        if (isLargeLandscape) studioRightTab = 1
-                        else audioPlayerInstance.toggleEqualizer()
-                    },
-                    onVolumeClick = { audioPlayerInstance.toggleVolume() },
                     onCloseClick = onClosed,
-                    onPlaylistClick = {
-                        if (isLargeLandscape) studioRightTab = 0
-                        else showPlaylist = true
-                    },
-                    hasPlaylist = audioPlayerInstance.playlist.size > 1,
                     audioPlayerColorScheme = customColorScheme,
-                    isShuffleEnabled = playerState.isShuffleEnabled,
-                    onShuffleClick = { audioPlayerInstance.toggleShuffle() },
-                    sleepTimerRemainingMs = playerState.sleepTimerRemainingMs,
-                    onSleepTimerClick = { audioPlayerInstance.toggleSleepTimerPanel() },
+                    sourceLabel = if (playerState.totalTracks > 1) {
+                        "${playerState.currentTrackIndex + 1} / ${playerState.totalTracks}"
+                    } else null,
                     onShareClick = {
                         val shareUri = if (currentTrackUri.scheme == "file") {
                             val file = File(currentTrackUri.path ?: "")
@@ -798,7 +828,8 @@ fun MusicPlayerScreen(
                                 currentPosition = playerState.currentPosition,
                                 duration = playerState.duration,
                                 onSeek = { audioPlayerInstance.seekTo(it) },
-                                colorScheme = customColorScheme
+                                colorScheme = customColorScheme,
+                                isPlaying = playerState.isPlaying
                             )
                             Spacer(modifier = Modifier.height(18.dp))
                             MainControls(
@@ -806,6 +837,10 @@ fun MusicPlayerScreen(
                                 isLoading = playerState.isLoading,
                                 hasPrevious = hasMixedQueueNav || playerState.currentTrackIndex > 0 || playerState.totalTracks > 1,
                                 hasNext = hasMixedQueueNav || playerState.currentTrackIndex < playerState.totalTracks - 1 || playerState.totalTracks > 1,
+                                isShuffleEnabled = playerState.isShuffleEnabled,
+                                repeatMode = playerState.repeatMode,
+                                onShuffleClick = { audioPlayerInstance.toggleShuffle() },
+                                onRepeatToggle = { audioPlayerInstance.toggleRepeatMode() },
                                 onPlayPause = { audioPlayerInstance.playPause() },
                                 onSkipNext = handleQueueNext,
                                 onSkipPrevious = handleQueuePrev,
@@ -814,9 +849,13 @@ fun MusicPlayerScreen(
                             Spacer(modifier = Modifier.height(10.dp))
                             AdditionalControls(
                                 playbackSpeed = playerState.playbackSpeed,
-                                repeatMode = playerState.repeatMode,
+                                sleepTimerRemainingMs = playerState.sleepTimerRemainingMs,
+                                hasPlaylist = audioPlayerInstance.playlist.size > 1,
                                 onSpeedChange = { audioPlayerInstance.setPlaybackSpeed(it) },
-                                onRepeatToggle = { audioPlayerInstance.toggleRepeatMode() },
+                                onSleepTimerClick = { audioPlayerInstance.toggleSleepTimerPanel() },
+                                onEqualizerClick = { studioRightTab = 1 },
+                                onVolumeClick = { audioPlayerInstance.toggleVolume() },
+                                onPlaylistClick = { studioRightTab = 0 },
                                 colorScheme = customColorScheme
                             )
                         }
@@ -831,27 +870,18 @@ fun MusicPlayerScreen(
                             border = BorderStroke(1.dp, customColorScheme.tintColor.copy(alpha = 0.14f))
                         ) {
                             Column(modifier = Modifier.fillMaxSize()) {
-                                SecondaryTabRow(
-                                    selectedTabIndex = studioRightTab,
-                                    containerColor = Color.Transparent,
-                                    contentColor = customColorScheme.tintColor
-                                ) {
-                                    Tab(
-                                        selected = studioRightTab == 0,
-                                        onClick = { studioRightTab = 0 },
-                                        text = { Text("Queue (${audioPlayerInstance.playlist.size})", maxLines = 1, fontSize = 12.sp) }
-                                    )
-                                    Tab(
-                                        selected = studioRightTab == 1,
-                                        onClick = { studioRightTab = 1 },
-                                        text = { Text("Equalizer", maxLines = 1, fontSize = 12.sp) }
-                                    )
-                                    Tab(
-                                        selected = studioRightTab == 2,
-                                        onClick = { studioRightTab = 2 },
-                                        text = { Text("Info", maxLines = 1, fontSize = 12.sp) }
-                                    )
-                                }
+                                SegmentedPicker(
+                                    labels = listOf(
+                                        "Queue (${audioPlayerInstance.playlist.size})",
+                                        "Equalizer",
+                                        "Info",
+                                    ),
+                                    selectedIndex = studioRightTab,
+                                    onSelectIndex = { studioRightTab = it },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
 
                                 when (studioRightTab) {
                                     0 -> {
@@ -928,7 +958,7 @@ fun MusicPlayerScreen(
                                                             fontSize = 11.sp,
                                                             modifier = Modifier.width(54.dp)
                                                         )
-                                                        Slider(
+                                                        ExpressiveSlider(
                                                             value = band.levelMb.toFloat(),
                                                             onValueChange = { audioPlayerInstance.setEqualizerBand(index, it.roundToInt()) },
                                                             valueRange = band.minMb.toFloat()..band.maxMb.toFloat(),
@@ -1058,7 +1088,8 @@ fun MusicPlayerScreen(
                                 currentPosition = playerState.currentPosition,
                                 duration = playerState.duration,
                                 onSeek = { audioPlayerInstance.seekTo(it) },
-                                colorScheme = customColorScheme
+                                colorScheme = customColorScheme,
+                                isPlaying = playerState.isPlaying
                             )
 
                             Spacer(modifier = Modifier.height(16.dp))
@@ -1068,6 +1099,10 @@ fun MusicPlayerScreen(
                                 isLoading = playerState.isLoading,
                                 hasPrevious = hasMixedQueueNav || playerState.currentTrackIndex > 0 || playerState.totalTracks > 1,
                                 hasNext = hasMixedQueueNav || playerState.currentTrackIndex < playerState.totalTracks - 1 || playerState.totalTracks > 1,
+                                isShuffleEnabled = playerState.isShuffleEnabled,
+                                repeatMode = playerState.repeatMode,
+                                onShuffleClick = { audioPlayerInstance.toggleShuffle() },
+                                onRepeatToggle = { audioPlayerInstance.toggleRepeatMode() },
                                 onPlayPause = { audioPlayerInstance.playPause() },
                                 onSkipNext = handleQueueNext,
                                 onSkipPrevious = handleQueuePrev,
@@ -1078,9 +1113,13 @@ fun MusicPlayerScreen(
 
                             AdditionalControls(
                                 playbackSpeed = playerState.playbackSpeed,
-                                repeatMode = playerState.repeatMode,
+                                sleepTimerRemainingMs = playerState.sleepTimerRemainingMs,
+                                hasPlaylist = audioPlayerInstance.playlist.size > 1,
                                 onSpeedChange = { audioPlayerInstance.setPlaybackSpeed(it) },
-                                onRepeatToggle = { audioPlayerInstance.toggleRepeatMode() },
+                                onSleepTimerClick = { audioPlayerInstance.toggleSleepTimerPanel() },
+                                onEqualizerClick = { audioPlayerInstance.toggleEqualizer() },
+                                onVolumeClick = { audioPlayerInstance.toggleVolume() },
+                                onPlaylistClick = { showPlaylist = true },
                                 colorScheme = customColorScheme
                             )
                         }
@@ -1121,7 +1160,8 @@ fun MusicPlayerScreen(
                         currentPosition = playerState.currentPosition,
                         duration = playerState.duration,
                         onSeek = { audioPlayerInstance.seekTo(it) },
-                        colorScheme = customColorScheme
+                        colorScheme = customColorScheme,
+                        isPlaying = playerState.isPlaying
                     )
 
                     Spacer(modifier = Modifier.height(32.dp))
@@ -1131,6 +1171,10 @@ fun MusicPlayerScreen(
                         isLoading = playerState.isLoading,
                         hasPrevious = hasMixedQueueNav || playerState.currentTrackIndex > 0 || playerState.totalTracks > 1,
                         hasNext = hasMixedQueueNav || playerState.currentTrackIndex < playerState.totalTracks - 1 || playerState.totalTracks > 1,
+                        isShuffleEnabled = playerState.isShuffleEnabled,
+                        repeatMode = playerState.repeatMode,
+                        onShuffleClick = { audioPlayerInstance.toggleShuffle() },
+                        onRepeatToggle = { audioPlayerInstance.toggleRepeatMode() },
                         onPlayPause = { audioPlayerInstance.playPause() },
                         onSkipNext = handleQueueNext,
                         onSkipPrevious = handleQueuePrev,
@@ -1141,9 +1185,13 @@ fun MusicPlayerScreen(
 
                     AdditionalControls(
                         playbackSpeed = playerState.playbackSpeed,
-                        repeatMode = playerState.repeatMode,
+                        sleepTimerRemainingMs = playerState.sleepTimerRemainingMs,
+                        hasPlaylist = audioPlayerInstance.playlist.size > 1,
                         onSpeedChange = { audioPlayerInstance.setPlaybackSpeed(it) },
-                        onRepeatToggle = { audioPlayerInstance.toggleRepeatMode() },
+                        onSleepTimerClick = { audioPlayerInstance.toggleSleepTimerPanel() },
+                        onEqualizerClick = { audioPlayerInstance.toggleEqualizer() },
+                        onVolumeClick = { audioPlayerInstance.toggleVolume() },
+                        onPlaylistClick = { showPlaylist = true },
                         colorScheme = customColorScheme
                     )
                 }
@@ -1242,55 +1290,73 @@ fun MusicPlayerScreen(
                 }
             }
 
-            // Volume overlay
-            AnimatedVisibility(
-                visible = isVolumeVisible,
-                enter = slideInVertically { -it } + fadeIn() + scaleIn(initialScale = 0.6f),
-                exit = slideOutVertically { -it } + fadeOut()
-            ) {
-                VolumeView(
-                    volume = playerState.volume,
-                    onVolumeChange = { audioPlayerInstance.setVolume(it) },
-                    onDismiss = { audioPlayerInstance.toggleVolume() },
-                    colorScheme = customColorScheme
-                )
+            // Volume bottom sheet
+            if (isVolumeVisible) {
+                ModalBottomSheet(
+                    onDismissRequest = { audioPlayerInstance.toggleVolume() },
+                    containerColor = customColorScheme.surface,
+                    dragHandle = {
+                        BottomSheetDefaults.DragHandle(
+                            color = customColorScheme.tintColor.copy(alpha = 0.35f)
+                        )
+                    }
+                ) {
+                    VolumeView(
+                        volume = playerState.volume,
+                        onVolumeChange = { audioPlayerInstance.setVolume(it) },
+                        onDismiss = { audioPlayerInstance.toggleVolume() },
+                        colorScheme = customColorScheme
+                    )
+                }
             }
 
-            // Equalizer overlay
-            AnimatedVisibility(
-                visible = isEqualizerVisible,
-                enter = slideInVertically { -it } + fadeIn() + scaleIn(initialScale = 0.6f),
-                exit = slideOutVertically { -it } + fadeOut()
-            ) {
-                EqualizerView(
-                    bands = equalizerBands,
-                    onBandChange = { index, level -> audioPlayerInstance.setEqualizerBand(index, level) },
-                    onReset = { audioPlayerInstance.resetEqualizer() },
-                    onDismiss = { audioPlayerInstance.toggleEqualizer() },
-                    onOpenSystemEqualizer = { audioPlayerInstance.openSystemEqualizer(context) },
-                    colorScheme = customColorScheme
-                )
+            // Equalizer bottom sheet
+            if (isEqualizerVisible) {
+                ModalBottomSheet(
+                    onDismissRequest = { audioPlayerInstance.toggleEqualizer() },
+                    containerColor = customColorScheme.surface,
+                    dragHandle = {
+                        BottomSheetDefaults.DragHandle(
+                            color = customColorScheme.tintColor.copy(alpha = 0.35f)
+                        )
+                    }
+                ) {
+                    EqualizerView(
+                        bands = equalizerBands,
+                        onBandChange = { index, level -> audioPlayerInstance.setEqualizerBand(index, level) },
+                        onReset = { audioPlayerInstance.resetEqualizer() },
+                        onDismiss = { audioPlayerInstance.toggleEqualizer() },
+                        onOpenSystemEqualizer = { audioPlayerInstance.openSystemEqualizer(context) },
+                        colorScheme = customColorScheme
+                    )
+                }
             }
 
-            // Sleep timer overlay
-            AnimatedVisibility(
-                visible = isSleepTimerVisible,
-                enter = slideInVertically { -it } + fadeIn() + scaleIn(initialScale = 0.6f),
-                exit = slideOutVertically { -it } + fadeOut()
-            ) {
-                SleepTimerView(
-                    remainingMs = playerState.sleepTimerRemainingMs,
-                    onSetTimer = { durationMs ->
-                        audioPlayerInstance.startSleepTimer(durationMs)
-                        audioPlayerInstance.toggleSleepTimerPanel()
-                    },
-                    onCancel = {
-                        audioPlayerInstance.cancelSleepTimer()
-                        audioPlayerInstance.toggleSleepTimerPanel()
-                    },
-                    onDismiss = { audioPlayerInstance.toggleSleepTimerPanel() },
-                    colorScheme = customColorScheme
-                )
+            // Sleep timer bottom sheet
+            if (isSleepTimerVisible) {
+                ModalBottomSheet(
+                    onDismissRequest = { audioPlayerInstance.toggleSleepTimerPanel() },
+                    containerColor = customColorScheme.surface,
+                    dragHandle = {
+                        BottomSheetDefaults.DragHandle(
+                            color = customColorScheme.tintColor.copy(alpha = 0.35f)
+                        )
+                    }
+                ) {
+                    SleepTimerView(
+                        remainingMs = playerState.sleepTimerRemainingMs,
+                        onSetTimer = { durationMs ->
+                            audioPlayerInstance.startSleepTimer(durationMs)
+                            audioPlayerInstance.toggleSleepTimerPanel()
+                        },
+                        onCancel = {
+                            audioPlayerInstance.cancelSleepTimer()
+                            audioPlayerInstance.toggleSleepTimerPanel()
+                        },
+                        onDismiss = { audioPlayerInstance.toggleSleepTimerPanel() },
+                        colorScheme = customColorScheme
+                    )
+                }
             }
         }
     }
@@ -1307,16 +1373,9 @@ private data class AudioTopBarAction(
 
 @Composable
 fun TopControls(
-    onEqualizerClick: () -> Unit,
-    onVolumeClick: () -> Unit,
     onCloseClick: () -> Unit,
-    onPlaylistClick: () -> Unit = {},
-    hasPlaylist: Boolean = false,
     audioPlayerColorScheme: AudioPlayerColorScheme,
-    isShuffleEnabled: Boolean = false,
-    onShuffleClick: () -> Unit = {},
-    sleepTimerRemainingMs: Long = 0L,
-    onSleepTimerClick: () -> Unit = {},
+    sourceLabel: String? = null,
     onShareClick: (() -> Unit)? = null,
     onDeleteClick: (() -> Unit)? = null,
     onMetadataClick: (() -> Unit)? = null,
@@ -1326,64 +1385,6 @@ fun TopControls(
     onOpenWithClick: (() -> Unit)? = null,
 ) {
     var overflowMenuExpanded by remember { mutableStateOf(false) }
-
-    val isTimerActive = sleepTimerRemainingMs > 0
-    val timerBadge = if (isTimerActive) {
-        val minutes = (sleepTimerRemainingMs / 60000).toInt()
-        val seconds = ((sleepTimerRemainingMs % 60000) / 1000).toInt()
-        if (minutes > 0) "${minutes}m" else "${seconds}s"
-    } else null
-
-    val playbackActions = buildList {
-        add(
-            AudioTopBarAction(
-                id = "shuffle",
-                label = if (isShuffleEnabled) "Shuffle: On" else "Shuffle: Off",
-                icon = Icons.Default.Shuffle,
-                tint = if (isShuffleEnabled) audioPlayerColorScheme.primary else audioPlayerColorScheme.tintColor.copy(alpha = 0.6f),
-                onClick = onShuffleClick
-            )
-        )
-        add(
-            AudioTopBarAction(
-                id = "sleep_timer",
-                label = if (isTimerActive) "Sleep Timer ($timerBadge)" else "Sleep Timer",
-                badgeText = timerBadge,
-                icon = Icons.Default.Timer,
-                tint = if (isTimerActive) audioPlayerColorScheme.primary else audioPlayerColorScheme.tintColor.copy(alpha = 0.6f),
-                onClick = onSleepTimerClick
-            )
-        )
-        if (hasPlaylist) {
-            add(
-                AudioTopBarAction(
-                    id = "playlist",
-                    label = "Playlist",
-                    icon = Icons.Default.PlaylistPlay,
-                    tint = audioPlayerColorScheme.tintColor,
-                    onClick = onPlaylistClick
-                )
-            )
-        }
-        add(
-            AudioTopBarAction(
-                id = "volume",
-                label = "Volume Control",
-                icon = Icons.AutoMirrored.Filled.VolumeUp,
-                tint = audioPlayerColorScheme.tintColor,
-                onClick = onVolumeClick
-            )
-        )
-        add(
-            AudioTopBarAction(
-                id = "equalizer",
-                label = "Equalizer",
-                icon = Icons.Default.Equalizer,
-                tint = audioPlayerColorScheme.tintColor,
-                onClick = onEqualizerClick
-            )
-        )
-    }
 
     val menuActions = buildList {
         onShareClick?.let { onClick ->
@@ -1454,141 +1455,86 @@ fun TopControls(
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val reservedWidth = 112.dp
-        val availableInlineWidth = (maxWidth - reservedWidth).coerceAtLeast(0.dp)
-        val maxInlineSlots = (availableInlineWidth / 44.dp).toInt().coerceAtLeast(0)
-
-        val inlineActions = playbackActions.take(maxInlineSlots)
-        val overflowPlaybackActions = playbackActions.drop(maxInlineSlots)
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FilledTonalIconButton(
+            onClick = onCloseClick,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = audioPlayerColorScheme.tintColor.copy(alpha = 0.12f),
+                contentColor = audioPlayerColorScheme.tintColor
+            )
         ) {
-            IconButton(onClick = onCloseClick) {
+            Icon(
+                Icons.Default.Close,
+                contentDescription = "Close player"
+            )
+        }
+
+        if (sourceLabel != null) {
+            Text(
+                text = sourceLabel,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = audioPlayerColorScheme.tintColor.copy(alpha = 0.72f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+
+        Box {
+            FilledTonalIconButton(
+                onClick = { overflowMenuExpanded = true },
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = audioPlayerColorScheme.tintColor.copy(alpha = 0.12f),
+                    contentColor = audioPlayerColorScheme.tintColor
+                )
+            ) {
                 Icon(
-                    Icons.Default.Close,
-                    contentDescription = "Close player",
-                    tint = audioPlayerColorScheme.tintColor
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = "More actions"
                 )
             }
 
-            Spacer(Modifier.weight(1f))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                inlineActions.forEach { action ->
-                    if (action.id == "sleep_timer" && isTimerActive) {
-                        IconButton(onClick = action.onClick) {
-                            BadgedBox(
-                                badge = {
-                                    Badge(containerColor = audioPlayerColorScheme.primary) {
-                                        Text(
-                                            text = timerBadge ?: "",
-                                            fontSize = 9.sp,
-                                            color = audioPlayerColorScheme.tintColor
-                                        )
-                                    }
-                                }
-                            ) {
-                                Icon(
-                                    action.icon,
-                                    contentDescription = action.label,
-                                    tint = action.tint ?: audioPlayerColorScheme.tintColor
-                                )
-                            }
-                        }
+            SegmentedDropdownMenu(
+                expanded = overflowMenuExpanded,
+                onDismissRequest = { overflowMenuExpanded = false }
+            ) {
+                menuActions.forEachIndexed { index, action ->
+                    val isDelete = action.id == "delete"
+                    val itemContentColor = if (isDelete) {
+                        MaterialTheme.colorScheme.error
                     } else {
-                        IconButton(onClick = action.onClick) {
+                        audioPlayerColorScheme.tintColor
+                    }
+                    SegmentedDropdownMenuItem(
+                        text = {
+                            Text(
+                                text = action.label,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        },
+                        onClick = {
+                            overflowMenuExpanded = false
+                            action.onClick()
+                        },
+                        index = index,
+                        count = menuActions.size,
+                        containerColor = audioPlayerColorScheme.surface,
+                        contentColor = itemContentColor,
+                        leadingIcon = {
                             Icon(
                                 imageVector = action.icon,
-                                contentDescription = action.label,
-                                tint = action.tint ?: audioPlayerColorScheme.tintColor
+                                contentDescription = null,
+                                tint = itemContentColor,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                    }
-                }
-
-                Box {
-                    IconButton(onClick = { overflowMenuExpanded = true }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Menu,
-                            contentDescription = "More actions",
-                            tint = audioPlayerColorScheme.tintColor
-                        )
-                    }
-
-                    DropdownMenu(
-                        expanded = overflowMenuExpanded,
-                        onDismissRequest = { overflowMenuExpanded = false }
-                    ) {
-                        if (overflowPlaybackActions.isNotEmpty()) {
-                            overflowPlaybackActions.forEach { action ->
-                                DropdownMenuItem(
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = action.icon,
-                                            contentDescription = null,
-                                            tint = action.tint ?: MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    },
-                                    text = {
-                                        Text(
-                                            text = action.label,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    },
-                                    trailingIcon = action.badgeText?.let { badge ->
-                                        {
-                                            Surface(
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = audioPlayerColorScheme.primary.copy(alpha = 0.15f)
-                                            ) {
-                                                Text(
-                                                    text = badge,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = audioPlayerColorScheme.primary,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                )
-                                            }
-                                        }
-                                    },
-                                    onClick = {
-                                        overflowMenuExpanded = false
-                                        action.onClick()
-                                    }
-                                )
-                            }
-                            HorizontalDivider()
-                        }
-
-                        menuActions.forEach { action ->
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = action.icon,
-                                        contentDescription = null,
-                                        tint = if (action.id == "delete") MaterialTheme.colorScheme.error else (action.tint ?: MaterialTheme.colorScheme.onSurface),
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                },
-                                text = {
-                                    Text(
-                                        text = action.label,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = if (action.id == "delete") MaterialTheme.colorScheme.error else Color.Unspecified
-                                    )
-                                },
-                                onClick = {
-                                    overflowMenuExpanded = false
-                                    action.onClick()
-                                }
-                            )
-                        }
-                    }
+                    )
                 }
             }
         }
@@ -1772,7 +1718,7 @@ fun AlbumArt(
                             onClick = { onClick?.invoke() },
                             onLongClick = onLongClick?.let { handler ->
                                 {
-                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                    haptic.performHapticFeedback(PrismHaptics.heavy)
                                     handler()
                                 }
                             }
@@ -1912,35 +1858,126 @@ fun ProgressBar(
     currentPosition: Long,
     duration: Long,
     onSeek: (Long) -> Unit,
-    colorScheme: AudioPlayerColorScheme
+    colorScheme: AudioPlayerColorScheme,
+    isPlaying: Boolean = true
 ) {
+    val haptic = LocalHapticFeedback.current
     var isDragging by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableFloatStateOf(0f) }
+    var lastHapticStep by remember { mutableIntStateOf(-1) }
 
     val safeDuration = duration.coerceAtLeast(0L)
     val currentProgress = if (safeDuration > 0) (currentPosition.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f) else 0f
     val displayProgress = if (isDragging) dragProgress else currentProgress
     val displayPosition = if (isDragging) (dragProgress * safeDuration).toLong() else currentPosition.coerceIn(0L, safeDuration)
 
+    val sliderState = rememberSliderState(
+        value = currentProgress
+    )
+    LaunchedEffect(currentProgress, isDragging) {
+        if (!isDragging) {
+            sliderState.value = currentProgress
+        }
+    }
+
+    val shouldShowWave = isPlaying && !isDragging && displayProgress > 0.005f
+    val waveAmplitudeFactor by animateFloatAsState(
+        targetValue = if (shouldShowWave) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "audioWaveAmplitude"
+    )
+    val thumbInteractionFraction by animateFloatAsState(
+        targetValue = if (isDragging) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "audioThumbInteraction"
+    )
+    val wavePhase by rememberWavyProgressPhase(shouldShowWave)
+
     Column {
-        Slider(
-            value = displayProgress,
-            onValueChange = {
-                isDragging = true
-                dragProgress = it
-            },
-            onValueChangeFinished = {
-                val newPosition = (dragProgress * safeDuration).toLong().coerceIn(0L, safeDuration)
-                onSeek(newPosition)
-                isDragging = false
-            },
-            colors = SliderDefaults.colors(
-                thumbColor = colorScheme.tintColor,
-                activeTrackColor = colorScheme.primary,
-                inactiveTrackColor = colorScheme.tintColor.copy(alpha = 0.3f)
-            ),
-            modifier = Modifier.fillMaxWidth()
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(38.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .padding(horizontal = 4.dp)
+            ) {
+                val centerY = size.height / 2f
+                val trackStrokePx = 6.dp.toPx()
+                val activeWidth = (size.width * displayProgress).coerceIn(0f, size.width)
+                val gapPx = 4.dp.toPx() * thumbInteractionFraction
+
+                // Inactive straight track
+                val inactiveStart = (activeWidth + gapPx).coerceAtMost(size.width)
+                if (inactiveStart < size.width) {
+                    drawLine(
+                        color = colorScheme.tintColor.copy(alpha = 0.24f),
+                        start = Offset(inactiveStart, centerY),
+                        end = Offset(size.width, centerY),
+                        strokeWidth = trackStrokePx,
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                // Active wavy track (80.dp wavelength, 3.dp amplitude, quadraticTo smooth peaks)
+                val activeEnd = (activeWidth - gapPx).coerceAtLeast(0f)
+                if (activeEnd > 0f) {
+                    drawWavyActiveTrack(
+                        activeEnd = activeEnd,
+                        centerY = centerY,
+                        strokeWidth = trackStrokePx,
+                        amplitudePx = 3.dp.toPx() * waveAmplitudeFactor,
+                        phase = wavePhase,
+                        color = colorScheme.primary,
+                    )
+                }
+
+                // Thumb morph: 8.dp circle when idle -> 24.dp-tall vertical pill when interacting
+                val thumbWidthPx = 8.dp.toPx() + (5.dp.toPx() - 8.dp.toPx()) * thumbInteractionFraction
+                val thumbHeightPx = 8.dp.toPx() + (24.dp.toPx() - 8.dp.toPx()) * thumbInteractionFraction
+                drawRoundRect(
+                    color = colorScheme.primary,
+                    topLeft = Offset(
+                        x = (activeWidth - thumbWidthPx / 2f).coerceIn(0f, size.width - thumbWidthPx),
+                        y = centerY - thumbHeightPx / 2f
+                    ),
+                    size = Size(thumbWidthPx, thumbHeightPx),
+                    cornerRadius = CornerRadius(thumbWidthPx / 2f, thumbWidthPx / 2f)
+                )
+            }
+
+            // State-based transparent Slider provides native drag/tap-to-seek and accessibility semantics
+            Slider(
+                state = sliderState,
+                onValueChange = { value ->
+                    isDragging = true
+                    dragProgress = value
+                    val step = (value * 50f).roundToInt()
+                    if (step != lastHapticStep) {
+                        lastHapticStep = step
+                        haptic.performHapticFeedback(PrismHaptics.sliderTick)
+                    }
+                },
+                onValueChangeFinished = {
+                    val newPosition = (dragProgress * safeDuration).toLong().coerceIn(0L, safeDuration)
+                    onSeek(newPosition)
+                    isDragging = false
+                    lastHapticStep = -1
+                },
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.Transparent,
+                    activeTrackColor = Color.Transparent,
+                    inactiveTrackColor = Color.Transparent,
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1949,15 +1986,13 @@ fun ProgressBar(
             Text(
                 text = displayPosition.coerceAtLeast(0L).toFormattedTime(),
                 color = colorScheme.tintColor.copy(alpha = 0.8f),
-                fontSize = 12.sp,
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
             )
 
             Text(
                 text = safeDuration.toFormattedTime(),
                 color = colorScheme.tintColor.copy(alpha = 0.8f),
-                fontSize = 12.sp,
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
             )
         }
     }
@@ -1969,70 +2004,166 @@ fun MainControls(
     isLoading: Boolean,
     hasPrevious: Boolean = true,
     hasNext: Boolean = true,
+    isShuffleEnabled: Boolean = false,
+    repeatMode: Int = Player.REPEAT_MODE_OFF,
+    onShuffleClick: () -> Unit = {},
+    onRepeatToggle: () -> Unit = {},
     onPlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
     colorScheme: AudioPlayerColorScheme
 ) {
+    val prevInteraction = remember { MutableInteractionSource() }
+    val playInteraction = remember { MutableInteractionSource() }
+    val nextInteraction = remember { MutableInteractionSource() }
+    val isRepeatActive = repeatMode != Player.REPEAT_MODE_OFF
+
+    // M3 Expressive: morph Play/Pause between circle (paused) and rounded squircle (playing)
+    val playCornerRadius by animateDpAsState(
+        targetValue = if (isPlaying) 24.dp else 38.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "playPauseMorphCorner"
+    )
+
     Row(
-        horizontalArrangement = Arrangement.spacedBy(32.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Shuffle button
+        FilledTonalIconButton(
+            onClick = onShuffleClick,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = if (isShuffleEnabled) colorScheme.primary.copy(alpha = 0.24f) else colorScheme.tintColor.copy(alpha = 0.1f),
+                contentColor = if (isShuffleEnabled) colorScheme.primary else colorScheme.tintColor.copy(alpha = 0.7f)
+            ),
+            modifier = Modifier.size(44.dp)
+        ) {
+            Icon(
+                Icons.Default.Shuffle,
+                contentDescription = if (isShuffleEnabled) "Shuffle: On" else "Shuffle: Off",
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
         // Previous button
-        IconButton(
+        FilledTonalIconButton(
             onClick = onSkipPrevious,
-            modifier = Modifier.size(56.dp)
+            enabled = hasPrevious,
+            interactionSource = prevInteraction,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = colorScheme.tintColor.copy(alpha = 0.14f),
+                contentColor = colorScheme.tintColor,
+                disabledContainerColor = colorScheme.tintColor.copy(alpha = 0.06f),
+                disabledContentColor = colorScheme.tintColor.copy(alpha = 0.3f)
+            ),
+            modifier = Modifier
+                .size(52.dp)
+                .pressMorphClip(
+                    interactionSource = prevInteraction,
+                    defaultRadius = 26.dp,
+                    pressedRadius = 15.dp
+                )
         ) {
             Icon(
                 Icons.Default.SkipPrevious,
                 contentDescription = null,
-                tint = if (hasPrevious) colorScheme.tintColor else colorScheme.tintColor.copy(alpha = 0.3f),
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(28.dp)
             )
         }
 
-        // Play/Pause button
-        Card(
+        // Play/Pause hero button
+        Box(
             modifier = Modifier
-                .size(72.dp)
-                .clickable { onPlayPause() },
-            shape = CircleShape,
-            colors = CardDefaults.cardColors(
-                containerColor = colorScheme.primary
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                .size(76.dp)
+                .pressMorphClip(
+                    interactionSource = playInteraction,
+                    shape = RoundedCornerShape(playCornerRadius.coerceAtLeast(16.dp)),
+                    pressedRadius = 18.dp
+                )
+                .background(colorScheme.primary)
+                .clickable(
+                    interactionSource = playInteraction,
+                    indication = androidx.compose.material3.ripple(),
+                    onClick = onPlayPause
+                ),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        color = colorScheme.onPrimary,
-                        strokeWidth = 3.dp,
-                        modifier = Modifier.size(32.dp)
-                    )
-                } else {
+            if (isLoading) {
+                LoadingIndicator(
+                    color = colorScheme.onPrimary,
+                    modifier = Modifier.size(36.dp)
+                )
+            } else {
+                val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+                val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                AnimatedContent(
+                    targetState = isPlaying,
+                    transitionSpec = {
+                        (scaleIn(
+                            initialScale = 0.72f,
+                            animationSpec = fastSpatial
+                        ) + fadeIn(fastEffects)) togetherWith
+                            (scaleOut(
+                                targetScale = 0.72f,
+                                animationSpec = fastSpatial
+                            ) + fadeOut(fastEffects))
+                    },
+                    label = "playPauseIcon"
+                ) { playing ->
                     Icon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
                         contentDescription = null,
                         tint = colorScheme.onPrimary,
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(38.dp)
                     )
                 }
             }
         }
 
         // Next button
-        IconButton(
+        FilledTonalIconButton(
             onClick = onSkipNext,
-            modifier = Modifier.size(56.dp)
+            enabled = hasNext,
+            interactionSource = nextInteraction,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = colorScheme.tintColor.copy(alpha = 0.14f),
+                contentColor = colorScheme.tintColor,
+                disabledContainerColor = colorScheme.tintColor.copy(alpha = 0.06f),
+                disabledContentColor = colorScheme.tintColor.copy(alpha = 0.3f)
+            ),
+            modifier = Modifier
+                .size(52.dp)
+                .pressMorphClip(
+                    interactionSource = nextInteraction,
+                    defaultRadius = 26.dp,
+                    pressedRadius = 15.dp
+                )
         ) {
             Icon(
                 Icons.Default.SkipNext,
                 contentDescription = null,
-                tint = if (hasNext) colorScheme.tintColor else colorScheme.tintColor.copy(alpha = 0.3f),
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(28.dp)
+            )
+        }
+
+        // Repeat button
+        FilledTonalIconButton(
+            onClick = onRepeatToggle,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = if (isRepeatActive) colorScheme.primary.copy(alpha = 0.24f) else colorScheme.tintColor.copy(alpha = 0.1f),
+                contentColor = if (isRepeatActive) colorScheme.primary else colorScheme.tintColor.copy(alpha = 0.7f)
+            ),
+            modifier = Modifier.size(44.dp)
+        ) {
+            val icon = if (repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat
+            Icon(
+                icon,
+                contentDescription = when (repeatMode) {
+                    Player.REPEAT_MODE_ONE -> "Repeat one"
+                    Player.REPEAT_MODE_ALL -> "Repeat all"
+                    else -> "Repeat off"
+                },
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -2041,86 +2172,170 @@ fun MainControls(
 @Composable
 fun AdditionalControls(
     playbackSpeed: Float,
-    repeatMode: Int,
+    sleepTimerRemainingMs: Long = 0L,
+    hasPlaylist: Boolean = false,
     onSpeedChange: (Float) -> Unit,
-    onRepeatToggle: () -> Unit,
+    onSleepTimerClick: () -> Unit = {},
+    onEqualizerClick: () -> Unit = {},
+    onVolumeClick: () -> Unit = {},
+    onPlaylistClick: () -> Unit = {},
     colorScheme: AudioPlayerColorScheme
 ) {
     val speedOptions = remember { listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f) }
     var speedMenuExpanded by remember { mutableStateOf(false) }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly
+    val isTimerActive = sleepTimerRemainingMs > 0
+    val timerBadge = if (isTimerActive) {
+        val minutes = (sleepTimerRemainingMs / 60000).toInt()
+        val seconds = ((sleepTimerRemainingMs % 60000) / 1000).toInt()
+        if (minutes > 0) "${minutes}m" else "${seconds}s"
+    } else null
+
+    Surface(
+        shape = CircleShape,
+        color = colorScheme.tintColor.copy(alpha = 0.08f)
     ) {
-        // Speed control dropdown menu
-        Box {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { speedMenuExpanded = true }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                IconButton(
-                    onClick = { speedMenuExpanded = true }
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Speed control dropdown menu
+            Box {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (abs(playbackSpeed - 1.0f) > 0.01f) {
+                                colorScheme.primary.copy(alpha = 0.24f)
+                            } else {
+                                Color.Transparent
+                            }
+                        )
+                        .clickable { speedMenuExpanded = true }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Icon(
                         Icons.Default.Speed,
                         contentDescription = "Playback speed",
-                        tint = colorScheme.tintColor
+                        tint = if (abs(playbackSpeed - 1.0f) > 0.01f) colorScheme.primary else colorScheme.tintColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (playbackSpeed == playbackSpeed.toLong().toFloat())
+                            "${playbackSpeed.toInt()}×"
+                        else
+                            "${playbackSpeed}×",
+                        color = if (abs(playbackSpeed - 1.0f) > 0.01f) colorScheme.primary else colorScheme.tintColor,
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
                     )
                 }
-                Text(
-                    text = if (playbackSpeed == playbackSpeed.toLong().toFloat())
-                        "${playbackSpeed.toInt()}x"
-                    else
-                        "${playbackSpeed}x",
-                    color = colorScheme.tintColor.copy(alpha = 0.8f),
-                    fontSize = 12.sp,
-                    style = MaterialTheme.typography.bodySmall
+
+                SegmentedDropdownMenu(
+                    expanded = speedMenuExpanded,
+                    onDismissRequest = { speedMenuExpanded = false }
+                ) {
+                    speedOptions.forEachIndexed { index, speed ->
+                        val isSelected = abs(playbackSpeed - speed) < 0.01f
+                        val speedLabel = if (speed == speed.toLong().toFloat()) {
+                            if (speed == 1.0f) "1× (Normal)" else "${speed.toInt()}×"
+                        } else {
+                            "${speed}×"
+                        }
+                        SegmentedDropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = speedLabel,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            onClick = {
+                                speedMenuExpanded = false
+                                onSpeedChange(speed)
+                            },
+                            index = index,
+                            count = speedOptions.size,
+                            selected = isSelected,
+                            containerColor = if (isSelected) colorScheme.primary else colorScheme.surface,
+                            contentColor = if (isSelected) colorScheme.onPrimary else colorScheme.tintColor
+                        )
+                    }
+                }
+            }
+
+            // Sleep Timer
+            IconButton(
+                onClick = onSleepTimerClick,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (isTimerActive) colorScheme.primary.copy(alpha = 0.24f) else Color.Transparent)
+            ) {
+                if (isTimerActive && timerBadge != null) {
+                    BadgedBox(
+                        badge = {
+                            Badge(containerColor = colorScheme.primary) {
+                                Text(
+                                    text = timerBadge,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 9.sp,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = colorScheme.onPrimary
+                                )
+                            }
+                        }
+                    ) {
+                        Icon(
+                            Icons.Default.Timer,
+                            contentDescription = "Sleep Timer ($timerBadge)",
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                } else {
+                    Icon(
+                        Icons.Default.Timer,
+                        contentDescription = "Sleep Timer",
+                        tint = colorScheme.tintColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            // Equalizer
+            IconButton(onClick = onEqualizerClick) {
+                Icon(
+                    Icons.Default.Equalizer,
+                    contentDescription = "Equalizer",
+                    tint = colorScheme.tintColor,
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
-            androidx.compose.material3.DropdownMenu(
-                expanded = speedMenuExpanded,
-                onDismissRequest = { speedMenuExpanded = false }
-            ) {
-                speedOptions.forEach { speed ->
-                    val isSelected = abs(playbackSpeed - speed) < 0.01f
-                    val speedLabel = if (speed == speed.toLong().toFloat()) {
-                        if (speed == 1.0f) "1x (Normal)" else "${speed.toInt()}x"
-                    } else {
-                        "${speed}x"
-                    }
-                    androidx.compose.material3.DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = speedLabel,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                            )
-                        },
-                        onClick = {
-                            speedMenuExpanded = false
-                            onSpeedChange(speed)
-                        }
+            // Volume
+            IconButton(onClick = onVolumeClick) {
+                Icon(
+                    Icons.AutoMirrored.Filled.VolumeUp,
+                    contentDescription = "Volume Control",
+                    tint = colorScheme.tintColor,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            // Queue / Playlist
+            if (hasPlaylist) {
+                IconButton(onClick = onPlaylistClick) {
+                    Icon(
+                        Icons.Default.PlaylistPlay,
+                        contentDescription = "Queue",
+                        tint = colorScheme.tintColor,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
-        }
-
-        // Repeat control (off, all, one)
-        IconButton(onClick = onRepeatToggle) {
-            val icon = if (repeatMode == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = if (repeatMode == Player.REPEAT_MODE_OFF)
-                    colorScheme.tintColor.copy(alpha = 0.5f)
-                else
-                    colorScheme.tintColor,
-            )
         }
     }
 }
@@ -2132,74 +2347,66 @@ fun VolumeView(
     onDismiss: () -> Unit,
     colorScheme: AudioPlayerColorScheme
 ) {
-    Card(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp)
-            .windowInsetsPadding(WindowInsets.statusBars),
-        colors = CardDefaults.cardColors(
-            containerColor = colorScheme.surface.copy(alpha = 0.95f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 16.dp)
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 24.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.volume),
-                    color = colorScheme.tintColor,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleLarge
-                )
+            Text(
+                text = stringResource(R.string.volume),
+                color = colorScheme.tintColor,
+                style = MaterialTheme.typography.titleLargeEmphasized
+            )
 
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = null,
-                        tint = colorScheme.tintColor
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            IconButton(onClick = onDismiss) {
                 Icon(
-                    Icons.AutoMirrored.Filled.VolumeDown,
+                    Icons.Default.Close,
                     contentDescription = null,
-                    tint = colorScheme.tintColor.copy(alpha = 0.7f)
-                )
-
-                Space(8.dp)
-
-                Slider(
-                    value = volume,
-                    onValueChange = onVolumeChange,
-                    modifier = Modifier.weight(1f),
-                    colors = SliderDefaults.colors(
-                        thumbColor = colorScheme.tintColor,
-                        activeTrackColor = colorScheme.primary,
-                        inactiveTrackColor = colorScheme.tintColor.copy(alpha = 0.3f)
-                    )
-                )
-
-                Space(8.dp)
-
-                Icon(
-                    Icons.AutoMirrored.Filled.VolumeUp,
-                    contentDescription = null,
-                    tint = colorScheme.tintColor.copy(alpha = 0.7f)
+                    tint = colorScheme.tintColor
                 )
             }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.VolumeDown,
+                contentDescription = null,
+                tint = colorScheme.tintColor.copy(alpha = 0.7f)
+            )
+
+            Space(8.dp)
+
+            ExpressiveSlider(
+                value = volume,
+                onValueChange = onVolumeChange,
+                valueRange = 0f..1f,
+                modifier = Modifier.weight(1f),
+                colors = SliderDefaults.colors(
+                    thumbColor = colorScheme.tintColor,
+                    activeTrackColor = colorScheme.primary,
+                    inactiveTrackColor = colorScheme.tintColor.copy(alpha = 0.3f)
+                )
+            )
+
+            Space(8.dp)
+
+            Icon(
+                Icons.AutoMirrored.Filled.VolumeUp,
+                contentDescription = null,
+                tint = colorScheme.tintColor.copy(alpha = 0.7f)
+            )
         }
     }
 }
@@ -2213,160 +2420,135 @@ fun EqualizerView(
     onOpenSystemEqualizer: () -> Unit,
     colorScheme: AudioPlayerColorScheme
 ) {
-
-    Card(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp)
-            .windowInsetsPadding(WindowInsets.statusBars),
-        colors = CardDefaults.cardColors(
-            containerColor = colorScheme.surface.copy(alpha = 0.95f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 16.dp)
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 24.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.equalizer),
-                    color = colorScheme.tintColor,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleLarge
-                )
+            Text(
+                text = stringResource(R.string.equalizer),
+                color = colorScheme.tintColor,
+                style = MaterialTheme.typography.titleLargeEmphasized
+            )
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onOpenSystemEqualizer) {
-                        Icon(
-                            Icons.Default.Tune,
-                            contentDescription = stringResource(R.string.open_device_equalizer),
-                            tint = colorScheme.tintColor
-                        )
-                    }
-
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = null,
-                            tint = colorScheme.tintColor
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (bands.isEmpty()) {
-                Text(
-                    text = "The equalizer becomes available once playback starts. Some outputs don't support it; use the device equalizer instead.",
-                    color = colorScheme.tintColor.copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                bands.forEachIndexed { index, band ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = if (band.centerHz >= 1000) "%.1f kHz".format(band.centerHz / 1000f).replace(".0 ", " ") else "${band.centerHz} Hz",
-                            color = colorScheme.tintColor,
-                            fontSize = 12.sp,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.width(60.dp)
-                        )
-                        Slider(
-                            value = band.levelMb.toFloat(),
-                            onValueChange = { onBandChange(index, it.roundToInt()) },
-                            valueRange = band.minMb.toFloat()..band.maxMb.toFloat(),
-                            modifier = Modifier.weight(1f),
-                            colors = SliderDefaults.colors(
-                                thumbColor = colorScheme.tintColor,
-                                activeTrackColor = colorScheme.primary,
-                                inactiveTrackColor = colorScheme.tintColor.copy(alpha = 0.3f)
-                            )
-                        )
-                        Text(
-                            text = "%+.1f dB".format(band.levelMb / 100f),
-                            color = colorScheme.tintColor.copy(alpha = 0.8f),
-                            fontSize = 11.sp,
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.width(56.dp).padding(start = 8.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            OutlinedButton(
-                onClick = onOpenSystemEqualizer,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = colorScheme.tintColor
-                ),
-                border = BorderStroke(1.dp, colorScheme.tintColor.copy(alpha = 0.35f))
-            ) {
+            IconButton(onClick = onDismiss) {
                 Icon(
-                    imageVector = Icons.Default.Tune,
+                    Icons.Default.Close,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
                     tint = colorScheme.tintColor
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.open_device_equalizer),
-                    color = colorScheme.tintColor,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Medium
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (bands.isEmpty()) {
+            Text(
+                text = "The equalizer becomes available once playback starts. Some outputs don't support it; use the device equalizer instead.",
+                color = colorScheme.tintColor.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            bands.forEachIndexed { index, band ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (band.centerHz >= 1000) "%.1f kHz".format(band.centerHz / 1000f).replace(".0 ", " ") else "${band.centerHz} Hz",
+                        color = colorScheme.tintColor,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.width(60.dp)
+                    )
+                    ExpressiveSlider(
+                        value = band.levelMb.toFloat(),
+                        onValueChange = { onBandChange(index, it.roundToInt()) },
+                        valueRange = band.minMb.toFloat()..band.maxMb.toFloat(),
+                        modifier = Modifier.weight(1f),
+                        colors = SliderDefaults.colors(
+                            thumbColor = colorScheme.tintColor,
+                            activeTrackColor = colorScheme.primary,
+                            inactiveTrackColor = colorScheme.tintColor.copy(alpha = 0.3f)
+                        )
+                    )
+                    Text(
+                        text = "%+.1f dB".format(band.levelMb / 100f),
+                        color = colorScheme.tintColor.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        modifier = Modifier.width(56.dp).padding(start = 8.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        OutlinedButton(
+            onClick = onOpenSystemEqualizer,
+            modifier = Modifier.fillMaxWidth(),
+            shape = CircleShape,
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = colorScheme.tintColor
+            ),
+            border = BorderStroke(1.dp, colorScheme.tintColor.copy(alpha = 0.35f))
+        ) {
+            Icon(
+                imageVector = Icons.Default.Tune,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = colorScheme.tintColor
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.open_device_equalizer),
+                color = colorScheme.tintColor,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = colorScheme.tintColor.copy(alpha = 0.7f)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(
+                onClick = onReset,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = colorScheme.tintColor
                 )
-                Spacer(modifier = Modifier.weight(1f))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = colorScheme.tintColor.copy(alpha = 0.7f)
-                )
+            ) {
+                Text(text = stringResource(R.string.reset))
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+            FilledTonalButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = colorScheme.primary,
+                    contentColor = colorScheme.onPrimary
+                )
             ) {
-                Button(
-                    onClick = onReset,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colorScheme.primary,
-                        contentColor = colorScheme.onPrimary
-                    )
-                ) {
-                    Text(
-                        text = stringResource(R.string.reset),
-                        color = colorScheme.onPrimary
-                    )
-                }
-
-                Button(
-                    onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colorScheme.primary,
-                        contentColor = colorScheme.onPrimary
-                    )
-                ) {
-                    Text(
-                        text = stringResource(R.string.done),
-                        color = colorScheme.onPrimary
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.done),
+                    color = colorScheme.onPrimary
+                )
             }
         }
     }
@@ -2389,106 +2571,105 @@ fun SleepTimerView(
         60L to "1 hour"
     )
 
-    Card(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp)
-            .windowInsetsPadding(WindowInsets.statusBars),
-        colors = CardDefaults.cardColors(
-            containerColor = colorScheme.surface.copy(alpha = 0.95f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 16.dp)
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 24.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Sleep Timer",
-                    color = colorScheme.tintColor,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleLarge
-                )
+            Text(
+                text = "Sleep Timer",
+                color = colorScheme.tintColor,
+                style = MaterialTheme.typography.titleLargeEmphasized
+            )
 
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = null,
-                        tint = colorScheme.tintColor
-                    )
-                }
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = null,
+                    tint = colorScheme.tintColor
+                )
             }
+        }
 
-            if (isActive) {
-                Spacer(modifier = Modifier.height(12.dp))
+        if (isActive) {
+            Spacer(modifier = Modifier.height(12.dp))
 
-                val minutes = (remainingMs / 60000).toInt()
-                val seconds = ((remainingMs % 60000) / 1000).toInt()
-                Text(
-                    text = "Playback will pause in ${if (minutes > 0) "${minutes}m ${seconds}s" else "${seconds}s"}",
-                    color = colorScheme.tintColor.copy(alpha = 0.8f),
-                    fontSize = 14.sp,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center
+            val minutes = (remainingMs / 60000).toInt()
+            val seconds = ((remainingMs % 60000) / 1000).toInt()
+            Text(
+                text = "Playback will pause in ${if (minutes > 0) "${minutes}m ${seconds}s" else "${seconds}s"}",
+                color = colorScheme.tintColor.copy(alpha = 0.8f),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Button(
+                onClick = onCancel,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colorScheme.primary,
+                    contentColor = colorScheme.onPrimary
                 )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Button(
-                    onClick = onCancel,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colorScheme.primary,
-                        contentColor = colorScheme.onPrimary
-                    )
-                ) {
-                    Icon(
-                        Icons.Default.TimerOff,
-                        contentDescription = null,
-                        tint = colorScheme.onPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Space(8.dp)
-                    Text(
-                        text = "Cancel Timer",
-                        color = colorScheme.onPrimary
-                    )
-                }
-            } else {
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = "Stop playing after",
-                    color = colorScheme.tintColor.copy(alpha = 0.6f),
-                    fontSize = 13.sp,
-                    style = MaterialTheme.typography.bodySmall
+            ) {
+                Icon(
+                    Icons.Default.TimerOff,
+                    contentDescription = null,
+                    tint = colorScheme.onPrimary,
+                    modifier = Modifier.size(18.dp)
                 )
+                Space(8.dp)
+                Text(
+                    text = "Cancel Timer",
+                    color = colorScheme.onPrimary
+                )
+            }
+        } else {
+            Spacer(modifier = Modifier.height(8.dp))
 
-                Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "Stop playing after",
+                color = colorScheme.tintColor.copy(alpha = 0.65f),
+                style = MaterialTheme.typography.bodySmall
+            )
 
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    presets.forEach { (minutes, label) ->
-                        Button(
-                            onClick = { onSetTimer(minutes * 60 * 1000) },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colorScheme.primary.copy(alpha = 0.3f)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
+            ) {
+                presets.forEachIndexed { index, (minutes, label) ->
+                    val shape = segmentedCardShape(index, presets.size)
+                    val interactionSource = remember { MutableInteractionSource() }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pressMorphClip(interactionSource, shape)
+                            .clipSegmented(shape)
+                            .background(colorScheme.primary.copy(alpha = 0.2f))
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = androidx.compose.material3.ripple(),
+                                onClick = { onSetTimer(minutes * 60 * 1000) }
                             )
-                        ) {
-                            Text(
-                                text = label,
-                                color = colorScheme.tintColor,
-                                fontSize = 15.sp
-                            )
-                        }
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = label,
+                            color = colorScheme.tintColor,
+                            style = MaterialTheme.typography.titleSmall
+                        )
                     }
                 }
             }
@@ -2551,7 +2732,7 @@ fun PlaylistSheet(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 16.dp)
+            .navigationBarsPadding()
     ) {
         // Header
         Row(
@@ -2572,9 +2753,7 @@ fun PlaylistSheet(
                 Text(
                     text = "Queue (${playlist.size})",
                     color = colorScheme.tintColor,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleLargeEmphasized
                 )
             }
             IconButton(onClick = onDismiss) {
@@ -2586,16 +2765,18 @@ fun PlaylistSheet(
             }
         }
 
-        HorizontalDivider(color = colorScheme.tintColor.copy(alpha = 0.1f))
-
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp)
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
         ) {
             itemsIndexed(playlist) { index, trackUri ->
                 val isCurrentTrack = index == currentIndex
+                val shape = segmentedCardShape(index, playlist.size)
+                val interactionSource = remember { MutableInteractionSource() }
                 val rawName = if (trackUri.scheme == "file") {
                     trackUri.path?.let { java.io.File(it).name }
                 } else {
@@ -2607,12 +2788,18 @@ fun PlaylistSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onItemClick(index) }
+                        .pressMorphClip(interactionSource, shape)
+                        .clipSegmented(shape)
                         .background(
-                            if (isCurrentTrack) colorScheme.primary.copy(alpha = 0.15f)
-                            else Color.Transparent
+                            if (isCurrentTrack) colorScheme.primary.copy(alpha = 0.28f)
+                            else colorScheme.tintColor.copy(alpha = 0.06f)
                         )
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = androidx.compose.material3.ripple(),
+                            onClick = { onItemClick(index) }
+                        )
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Start
                 ) {
@@ -2625,15 +2812,14 @@ fun PlaylistSheet(
                             Icon(
                                 Icons.Default.MusicNote,
                                 contentDescription = null,
-                                tint = colorScheme.primary,
+                                tint = colorScheme.tintColor,
                                 modifier = Modifier.size(20.dp)
                             )
                         } else {
                             Text(
                                 text = "${index + 1}",
-                                color = colorScheme.tintColor.copy(alpha = 0.5f),
-                                fontSize = 13.sp,
-                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.tintColor.copy(alpha = 0.55f),
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -2643,20 +2829,12 @@ fun PlaylistSheet(
 
                     Text(
                         text = trackName,
-                        color = if (isCurrentTrack) colorScheme.primary else colorScheme.tintColor,
-                        fontSize = 14.sp,
+                        color = if (isCurrentTrack) colorScheme.tintColor else colorScheme.tintColor.copy(alpha = 0.85f),
                         fontWeight = if (isCurrentTrack) FontWeight.SemiBold else FontWeight.Normal,
                         style = MaterialTheme.typography.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
-                    )
-                }
-
-                if (index < playlist.lastIndex) {
-                    HorizontalDivider(
-                        color = colorScheme.tintColor.copy(alpha = 0.05f),
-                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
             }

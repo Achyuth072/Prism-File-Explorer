@@ -97,6 +97,8 @@ class VideoPlayerInstance(
         )
     )
     val playerState: StateFlow<VideoPlayerState> = _playerState.asStateFlow()
+    private val _currentPositionMs = MutableStateFlow(0L)
+    val currentPositionMs: StateFlow<Long> = _currentPositionMs.asStateFlow()
     private var exoPlayer: ExoPlayer? = null
     @Volatile
     private var libVlc: LibVLC? = null
@@ -610,11 +612,11 @@ class VideoPlayerInstance(
                             savedPositionFor(currentUri).takeIf { it > 0L }?.let { player.seekTo(currentIndex, it) }
                         }
 
+                        _currentPositionMs.value = 0L
                         _playerState.update { currentState ->
                             currentState.copy(
                                 currentPlaylistIndex = currentIndex,
                                 title = trackTitle,
-                                currentPosition = 0L,
                                 duration = player.duration.takeIf { d -> d isNot TIME_UNSET } ?: 0L,
                                 availableSubtitles = subs,
                                 selectedSubtitleUri = selectedSub?.uri,
@@ -1460,11 +1462,13 @@ class VideoPlayerInstance(
                     if (++ticks % 50 == 0 && exoPlayer?.isPlaying == true) savePlaybackPosition()
                     exoPlayer?.let { player ->
                         if (!_playerState.value.usePlatformPlayerFallback) {
-                            _playerState.update { currentState ->
-                                currentState.copy(
-                                    currentPosition = player.currentPosition,
-                                    duration = player.duration.takeIf { it isNot TIME_UNSET } ?: 0L
-                                )
+                            val pos = player.currentPosition.coerceAtLeast(0L)
+                            val dur = player.duration.takeIf { it isNot TIME_UNSET } ?: 0L
+                            _currentPositionMs.value = pos
+                            if (_playerState.value.duration != dur) {
+                                _playerState.update { currentState ->
+                                    currentState.copy(duration = dur)
+                                }
                             }
                         }
                     }
@@ -1488,11 +1492,11 @@ class VideoPlayerInstance(
             if (++vlcTicks % 20 == 0) {
                 savePlaybackPosition()
             }
-            _playerState.update { currentState ->
-                currentState.copy(
-                    currentPosition = pos,
-                    duration = if (dur > 0L) dur else currentState.duration
-                )
+            _currentPositionMs.value = pos
+            if (dur > 0L && _playerState.value.duration != dur) {
+                _playerState.update { currentState ->
+                    currentState.copy(duration = dur)
+                }
             }
         }
     }
@@ -1568,7 +1572,7 @@ class VideoPlayerInstance(
                 if (dur > 0L) target.coerceAtMost(dur) else target
             }
             lastVlcPositionMs = clamped
-            _playerState.update { it.copy(currentPosition = clamped) }
+            _currentPositionMs.value = clamped
             updateNotification()
             val expectedToken = vlcExecutor.currentGeneration()
             vlcExecutor.scheduleSeek(expectedToken, clamped) { pos ->
@@ -1580,7 +1584,9 @@ class VideoPlayerInstance(
             }
             return
         }
-        exoPlayer?.seekTo(position)
+        val clampedExo = position.coerceAtLeast(0L)
+        _currentPositionMs.value = clampedExo
+        exoPlayer?.seekTo(clampedExo)
     }
 
     fun seekBy(offsetMs: Long) {
@@ -1589,7 +1595,7 @@ class VideoPlayerInstance(
             val target = (lastVlcPositionMs.coerceAtLeast(0L) + offsetMs).coerceAtLeast(0L)
             val clamped = if (dur > 0L) target.coerceAtMost(dur) else target
             lastVlcPositionMs = clamped
-            _playerState.update { it.copy(currentPosition = clamped) }
+            _currentPositionMs.value = clamped
             updateNotification()
             val expectedToken = vlcExecutor.currentGeneration()
             vlcExecutor.scheduleSeek(expectedToken, clamped) { pos ->
@@ -1604,13 +1610,13 @@ class VideoPlayerInstance(
         exoPlayer?.let { player ->
             val targetPosition = (player.currentPosition + offsetMs).coerceAtLeast(0L)
             val duration = player.duration
-            player.seekTo(
-                if (duration != TIME_UNSET && duration >= 0L) {
-                    targetPosition.coerceAtMost(duration)
-                } else {
-                    targetPosition
-                }
-            )
+            val clampedExo = if (duration != TIME_UNSET && duration >= 0L) {
+                targetPosition.coerceAtMost(duration)
+            } else {
+                targetPosition
+            }
+            _currentPositionMs.value = clampedExo
+            player.seekTo(clampedExo)
         }
     }
 
@@ -1892,7 +1898,7 @@ class VideoPlayerInstance(
         appContext = appCtx
 
         val activePos = exoPlayer?.currentPosition
-            ?: (if (_playerState.value.isUsingLibVlc) lastVlcPositionMs else _playerState.value.currentPosition)
+            ?: (if (_playerState.value.isUsingLibVlc) lastVlcPositionMs else _currentPositionMs.value)
         val pos = VideoResumePolicy.resolveSwitchPosition(
             explicitPreserveMs = preservePositionMs,
             activePositionMs = activePos
@@ -2258,12 +2264,12 @@ class VideoPlayerInstance(
                         val pendingSettled = vlcCompletedPlayCmdSeq.get() >= vlcPlayCmdSeq.get()
                         val effectivePlaying = if (pendingSettled) true else vlcPlayingState
                         if (pendingSettled) vlcPlayingState = true
+                        _currentPositionMs.value = lastVlcPositionMs
                         _playerState.update {
                             it.copy(
                                 isLoading = false,
                                 isReady = true,
                                 isPlaying = effectivePlaying,
-                                currentPosition = lastVlcPositionMs,
                                 duration = if (durationMs > 0L) durationMs else it.duration
                             )
                         }
@@ -2308,12 +2314,16 @@ class VideoPlayerInstance(
                         savePlaybackPosition()
                     }
                 }
-                _playerState.update {
-                    it.copy(
-                        currentPosition = lastVlcPositionMs,
-                        duration = if (durationMs > 0L) durationMs else it.duration,
-                        isPlaying = if (vlcCompletedPlayCmdSeq.get() >= vlcPlayCmdSeq.get()) isPlaying else it.isPlaying
-                    )
+                _currentPositionMs.value = lastVlcPositionMs
+                val resolvedDuration = if (durationMs > 0L) durationMs else _playerState.value.duration
+                val resolvedPlaying = if (vlcCompletedPlayCmdSeq.get() >= vlcPlayCmdSeq.get()) isPlaying else _playerState.value.isPlaying
+                if (_playerState.value.duration != resolvedDuration || _playerState.value.isPlaying != resolvedPlaying) {
+                    _playerState.update {
+                        it.copy(
+                            duration = resolvedDuration,
+                            isPlaying = resolvedPlaying
+                        )
+                    }
                 }
             }
 
@@ -2440,11 +2450,11 @@ class VideoPlayerInstance(
         lastVlcPositionMs = startPos
         lastVlcDurationMs = 0L
 
+        _currentPositionMs.value = startPos
         _playerState.update {
             it.copy(
                 currentPlaylistIndex = safeIdx,
                 title = trackTitle,
-                currentPosition = startPos,
                 availableSubtitles = subs,
                 selectedSubtitleUri = selectedSub?.uri,
                 subtitlesEnabled = true,
@@ -2604,10 +2614,10 @@ class VideoPlayerInstance(
         suppressStaleEndReached = true
         vlcPlayCmdSeq.set(0L)
         vlcCompletedPlayCmdSeq.set(0L)
+        _currentPositionMs.value = 0L
         _playerState.update {
             it.copy(
                 currentPlaylistIndex = safeIdx,
-                currentPosition = 0L,
                 isLoading = true,
                 isPlaying = true,
                 playbackErrorTitle = null,
@@ -2696,11 +2706,11 @@ class VideoPlayerInstance(
         }
 
         val shouldAutoPlay = vlcPlayingState
+        _currentPositionMs.value = startPos
         _playerState.update {
             it.copy(
                 currentPlaylistIndex = safeIdx,
                 title = trackTitle,
-                currentPosition = startPos,
                 availableSubtitles = subs,
                 selectedSubtitleUri = selectedSub?.uri,
                 subtitlesEnabled = true,
@@ -2838,7 +2848,7 @@ class VideoPlayerInstance(
             VlcMediaPlayer.Event.TimeChanged -> {
                 val pos = event.timeChanged.coerceAtLeast(0L)
                 lastVlcPositionMs = pos
-                _playerState.update { it.copy(currentPosition = pos) }
+                _currentPositionMs.value = pos
             }
 
             VlcMediaPlayer.Event.ESAdded,

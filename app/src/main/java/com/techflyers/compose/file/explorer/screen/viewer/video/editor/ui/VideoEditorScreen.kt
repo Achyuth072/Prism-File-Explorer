@@ -56,12 +56,12 @@ import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -117,6 +117,7 @@ private enum class PickerRequest {
 }
 
 @OptIn(UnstableApi::class)
+@kotlin.OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VideoEditorScreen(
     controller: VideoEditorController,
@@ -211,7 +212,7 @@ fun VideoEditorScreen(
                 contentAlignment = Alignment.Center
             ) {
                 if (state.isLoadingInitialClip) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    ContainedLoadingIndicator()
                 } else {
                     AndroidView(
                         factory = { ctx ->
@@ -606,7 +607,7 @@ private fun NleTimelineStrip(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         // Playhead Scrubber
-        Slider(
+        ExpressiveSlider(
             value = playheadMs.toFloat().coerceIn(0f, totalDurationMs.toFloat().coerceAtLeast(1f)),
             onValueChange = { onScrubToMs(it.toLong()) },
             valueRange = 0f..totalDurationMs.toFloat().coerceAtLeast(1f),

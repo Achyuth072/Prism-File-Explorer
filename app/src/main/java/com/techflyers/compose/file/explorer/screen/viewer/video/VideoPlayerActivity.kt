@@ -164,7 +164,7 @@ class VideoPlayerActivity : ViewerActivity() {
         }
 
         setContent {
-            FileExplorerTheme {
+            FileExplorerTheme(darkThemeOverride = true) {
                 com.techflyers.compose.file.explorer.common.ui.ProvideAdaptiveLayout {
                     VideoPlayerScreen(
                         videoUri = videoPlayerInstance.uri,
