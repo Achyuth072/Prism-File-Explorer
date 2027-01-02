@@ -1,12 +1,17 @@
 package com.techflyers.compose.file.explorer.screen.main.ui
 
+import com.techflyers.compose.file.explorer.common.ui.PrismHaptics
+
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Environment
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +30,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -33,6 +41,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -80,12 +91,13 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.ViewComfy
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
+import com.techflyers.compose.file.explorer.common.ui.SegmentedMenuOuterRadius
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -112,6 +124,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -194,7 +207,7 @@ fun TooltipIconButton(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Toolbar(
     title: String,
@@ -218,7 +231,8 @@ fun Toolbar(
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     // In landscape, force single-row mode (disable tab bar) and disable bottom toolbar
     val disableTabBar = prefs.disableTabBar || isLandscape
-    val buttonModifier = if (disableTabBar) Modifier.size(44.dp) else Modifier
+    val buttonModifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+    val motionScheme = MaterialTheme.motionScheme
     var showToolbarSettingsDialog by remember { mutableStateOf(false) }
 
     val buttonConfigs = remember(prefs.topToolbarButtonsConfig) {
@@ -234,6 +248,7 @@ fun Toolbar(
             .background(
                 color = MaterialTheme.colorScheme.surfaceContainer
             )
+            // Long-press container gesture on toolbar dead space (onClick is a no-op), not an interactive button.
             .combinedClickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -262,20 +277,27 @@ fun Toolbar(
                                 },
                                 modifier = buttonModifier
                             ) {
+                                val menuIcon = @Composable {
+                                    if (isLargeScreenLandscape && isSidebarExpanded) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.MenuOpen,
+                                            contentDescription = "Collapse sidebar",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    } else {
+                                        Icon(imageVector = Icons.Rounded.Menu, contentDescription = null)
+                                    }
+                                }
                                 if (hasNewUpdate) {
-                                    Icon(
-                                        imageVector = PrismIcons.Upgrade,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                } else if (isLargeScreenLandscape && isSidebarExpanded) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.MenuOpen,
-                                        contentDescription = "Collapse sidebar",
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
+                                    BadgedBox(
+                                        badge = {
+                                            Badge(containerColor = MaterialTheme.colorScheme.primary)
+                                        }
+                                    ) {
+                                        menuIcon()
+                                    }
                                 } else {
-                                    Icon(imageVector = Icons.Rounded.Menu, contentDescription = null)
+                                    menuIcon()
                                 }
                             }
                         }
@@ -286,38 +308,32 @@ fun Toolbar(
                     if (itemConfig.isEnabled && isFilesTab) {
                         val filesTab = activeTab as FilesTab
                         val isSelectionActive = filesTab.selectedFiles.isNotEmpty() || filesTab.selectedFilesCount > 0
-                        val compactNavModifier = Modifier
-                            .padding(horizontal = 2.dp)
-                            .size(30.dp)
+                        val compactNavModifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         if (isSelectionActive) {
-                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                TooltipIconButton(
-                                    tooltip = stringResource(R.string.deselect_all),
-                                    onClick = { filesTab.unselectAllFiles() },
-                                    modifier = compactNavModifier
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = stringResource(R.string.deselect_all),
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
+                            TooltipIconButton(
+                                tooltip = stringResource(R.string.deselect_all),
+                                onClick = { filesTab.unselectAllFiles() },
+                                modifier = compactNavModifier
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.deselect_all),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         } else if (filesTab.canGoForward()) {
-                            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-                                TooltipIconButton(
-                                    tooltip = stringResource(R.string.forward),
-                                    onClick = { filesTab.goForward() },
-                                    modifier = compactNavModifier
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                        contentDescription = stringResource(R.string.forward),
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
+                            TooltipIconButton(
+                                tooltip = stringResource(R.string.forward),
+                                onClick = { filesTab.goForward() },
+                                modifier = compactNavModifier
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = stringResource(R.string.forward),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }
@@ -348,7 +364,11 @@ fun Toolbar(
                                 if (isFilesTab) {
                                     FilesTabSubtitleIndicator(activeTab as FilesTab)
                                 } else {
-                                    AnimatedVisibility(visible = subtitle.isNotEmpty()) {
+                                    AnimatedVisibility(
+                                        visible = subtitle.isNotEmpty(),
+                                        enter = expandVertically(motionScheme.fastSpatialSpec()) + fadeIn(motionScheme.fastEffectsSpec()),
+                                        exit = shrinkVertically(motionScheme.fastSpatialSpec()) + fadeOut(motionScheme.fastEffectsSpec())
+                                    ) {
                                         Text(
                                             modifier = Modifier.alpha(0.7f),
                                             text = subtitle,
@@ -382,7 +402,11 @@ fun Toolbar(
                                 if (isFilesTab) {
                                     FilesTabSubtitleIndicator(activeTab as FilesTab)
                                 } else {
-                                    AnimatedVisibility(visible = subtitle.isNotEmpty()) {
+                                    AnimatedVisibility(
+                                        visible = subtitle.isNotEmpty(),
+                                        enter = expandVertically(motionScheme.fastSpatialSpec()) + fadeIn(motionScheme.fastEffectsSpec()),
+                                        exit = shrinkVertically(motionScheme.fastSpatialSpec()) + fadeOut(motionScheme.fastEffectsSpec())
+                                    ) {
                                         Text(
                                             modifier = Modifier.alpha(0.7f),
                                             text = subtitle,
@@ -591,15 +615,16 @@ fun SingleRowTabsControl(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .padding(end = 4.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
     ) {
         Box {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clickable { showTabDropdown = true }
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 if (isCurrentCopyHere) {
                     Icon(
@@ -624,22 +649,24 @@ fun SingleRowTabsControl(
                 )
             }
 
-            DropdownMenu(
+            SegmentedDropdownMenu(
                 expanded = showTabDropdown,
                 onDismissRequest = { showTabDropdown = false },
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
                 tabs.forEachIndexed { index, tabItem ->
                     val isSelected = index == selectedTabIndex
                     val tabLabel = (tabItem as? FilesTab)?.tabViewLabel ?: tabItem.header
-                    DropdownMenuItem(
+                    SegmentedDropdownMenuItem(
                         text = {
                             Text(
                                 text = tabLabel,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Unspecified
                             )
                         },
+                        selected = isSelected,
+                        showSelectedCheckmark = false,
+                        index = index,
+                        count = tabs.size,
                         onClick = {
                             mainActivityManager.selectTabAt(index, true)
                             showTabDropdown = false
@@ -649,7 +676,6 @@ fun SingleRowTabsControl(
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -662,7 +688,7 @@ fun SingleRowTabsControl(
                                         // Keep dropdown open if there are still tabs
                                         if (tabs.size <= 1) showTabDropdown = false
                                     },
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Close,
@@ -682,12 +708,12 @@ fun SingleRowTabsControl(
         var showResetTabsConfirmDialog by remember { mutableStateOf(false) }
         Box(
             modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .clip(MaterialTheme.shapes.medium)
                 .combinedClickable(
                     onClick = { mainActivityManager.addDefaultOrOverriddenNewTab() },
                     onLongClick = {
-                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        haptic.performHapticFeedback(PrismHaptics.heavy)
                         showResetTabsConfirmDialog = true
                     }
                 ),
@@ -752,10 +778,9 @@ fun MoreOptionsButton(modifier: Modifier = Modifier) {
                 Icon(imageVector = Icons.Rounded.MoreVert, contentDescription = null)
             }
 
-            DropdownMenu(
+            SegmentedDropdownMenu(
                 expanded = showOptionsMenu,
                 onDismissRequest = { showOptionsMenu = false },
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 val state by mainActivityManager.state.collectAsState()
                 val activeTab = mainActivityManager.getActiveTab()
@@ -765,356 +790,386 @@ fun MoreOptionsButton(modifier: Modifier = Modifier) {
                 val mostRecentCopyTask = remember(version) {
                     taskManager.pendingTasks.filterIsInstance<CopyTask>().lastOrNull()
                 }
-
-                if (state.hasNewUpdate && (prefs.hideToolbar || isHamburgerDisabledOnToolbar)) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(text = stringResource(R.string.new_update_available))
-                        },
-                        onClick = {
-                            mainActivityManager.toggleAppInfoDialog(true)
-                            showOptionsMenu = false
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = PrismIcons.Upgrade,
-                                contentDescription = null
-                            )
-                        }
-                    )
-                }
-
                 val isRecycleBin = activeTab is FilesTab && activeTab.activeFolder is LocalFileHolder &&
                         ((activeTab.activeFolder as LocalFileHolder).hasParent(globalClass.recycleBinDir) ||
                                 activeTab.activeFolder.uniquePath == globalClass.recycleBinDir.uniquePath)
                 val isLandscapeMenu = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-                overflowConfigs.forEach { itemConfig ->
-                    val shouldForceDrawer = itemConfig.id == TopToolbarOverflowItem.DRAWER_MENU.id && isHamburgerDisabledOnToolbar
-                    if (!itemConfig.isEnabled && !shouldForceDrawer) return@forEach
-
-                    when (itemConfig.id) {
-                        TopToolbarOverflowItem.DRAWER_MENU.id -> {
-                            DropdownMenuItem(
-                                text = { Text(text = stringResource(R.string.navigation_drawer)) },
+                val menuItems = buildList<@Composable (index: Int, count: Int) -> Unit> {
+                    if (state.hasNewUpdate && (prefs.hideToolbar || isHamburgerDisabledOnToolbar)) {
+                        add { itemIndex, itemCount ->
+                            SegmentedDropdownMenuItem(
+                                text = { Text(text = stringResource(R.string.new_update_available)) },
                                 onClick = {
                                     mainActivityManager.toggleAppInfoDialog(true)
                                     showOptionsMenu = false
                                 },
                                 leadingIcon = {
-                                    Icon(imageVector = Icons.Rounded.Menu, contentDescription = null)
-                                }
-                            )
-                        }
-
-                        TopToolbarOverflowItem.FORWARD.id -> {
-                            if (activeTab is FilesTab && activeTab.canGoForward()) {
-                                DropdownMenuItem(
-                                    text = { Text(text = stringResource(R.string.forward)) },
-                                    onClick = {
-                                        activeTab.goForward()
-                                        showOptionsMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                )
-                            }
-                        }
-
-                        TopToolbarOverflowItem.SELECT_ALL.id -> {
-                            if (activeTab is FilesTab) {
-                                val selectionVersion = activeTab.dragSelectionVersion
-                                val visibleSnapshot = activeTab.contentSnapshot
-                                val isAllSelected = remember(selectionVersion, activeTab.selectedFilesCount, visibleSnapshot) {
-                                    activeTab.areAllVisibleFilesSelected()
-                                }
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(text = stringResource(if (isAllSelected) R.string.deselect_all else R.string.select_all))
-                                    },
-                                    onClick = {
-                                        activeTab.selectAllFiles(invertIfAllSelected = true)
-                                        showOptionsMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.SelectAll,
-                                            contentDescription = null
-                                        )
-                                    }
-                                )
-                            }
-                        }
-
-                        TopToolbarOverflowItem.EMPTY_RECYCLE_BIN.id -> {
-                            if (activeTab is FilesTab && isRecycleBin) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = stringResource(R.string.empty),
-                                            color = MaterialTheme.colorScheme.error
-                                        )
-                                    },
-                                    onClick = {
-                                        activeTab.unselectAllFiles(false)
-                                        activeTab.activeFolderContent.forEach {
-                                            activeTab.selectedFiles[it.uniquePath] = it
-                                        }
-                                        activeTab.quickReloadFiles()
-                                        activeTab.toggleDeleteConfirmationDialog(true)
-                                        showOptionsMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.DeleteSweep,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.error
-                                        )
-                                    }
-                                )
-                            }
-                        }
-
-                        TopToolbarOverflowItem.PASTE_HERE.id -> {
-                            val pasteDest = (activeTab as? FilesTab)?.let {
-                                FilesTab.resolvePasteDestination(it.activeFolder, it.selectedCategory)
-                            }
-                            if (activeTab is FilesTab && mostRecentCopyTask != null && pasteDest != null) {
-                                val pendingCopyCount = remember(version) {
-                                    taskManager.pendingTasks.count { it is CopyTask }
-                                }
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = stringResource(
-                                                if (mostRecentCopyTask.deleteSourceFiles) R.string.move_here else R.string.paste_here
-                                            )
-                                        )
-                                    },
-                                    onClick = {
-                                        taskManager.runTask(
-                                            mostRecentCopyTask.id,
-                                            CopyTaskParameters(pasteDest)
-                                        )
-                                        activeTab.unselectAllFiles()
-                                        showOptionsMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ContentPaste,
-                                            contentDescription = null
-                                        )
-                                    }
-                                )
-                                if (pendingCopyCount >= 2) {
-                                    DropdownMenuItem(
-                                        text = { Text("Paste / Move all ($pendingCopyCount queued)") },
-                                        onClick = {
-                                            taskManager.runAllCopyTasks(CopyTaskParameters(pasteDest))
-                                            activeTab.unselectAllFiles()
-                                            showOptionsMenu = false
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = Icons.Rounded.ContentPaste,
-                                                contentDescription = null
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                        TopToolbarOverflowItem.CREATE_NEW.id -> {
-                            val isCreateDisabledOnToolbar = buttonConfigs.find { it.id == TopToolbarButtonItem.CREATE_NEW.id }?.isEnabled == false
-                            if (activeTab is FilesTab && (prefs.disableTabBar || isLandscapeMenu || isCreateDisabledOnToolbar) && !isRecycleBin) {
-                                DropdownMenuItem(
-                                    text = { Text(text = stringResource(R.string.create_new)) },
-                                    onClick = {
-                                        activeTab.toggleCreateNewFileDialog(true)
-                                        showOptionsMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Add,
-                                            contentDescription = null
-                                        )
-                                    }
-                                )
-                            }
-                        }
-
-                        TopToolbarOverflowItem.TASKS.id -> {
-                            if (activeTab is FilesTab) {
-                                val bottomToolbarVisible = prefs.enableBottomToolbar
-                                val inSelection = activeTab.selectedFiles.isNotEmpty()
-                                val showTasksInOverflow = !bottomToolbarVisible || inSelection || isRecycleBin
-                                if (showTasksInOverflow) {
-                                    DropdownMenuItem(
-                                        text = { Text(text = stringResource(R.string.tasks)) },
-                                        onClick = {
-                                            activeTab.toggleTasksPanel(true)
-                                            showOptionsMenu = false
-                                        },
-                                        leadingIcon = {
-                                            Icon(imageVector = Icons.Rounded.AddTask, contentDescription = null)
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                        TopToolbarOverflowItem.BOOKMARKS.id -> {
-                            if (activeTab is FilesTab) {
-                                val bottomToolbarVisible = prefs.enableBottomToolbar
-                                val inSelection = activeTab.selectedFiles.isNotEmpty()
-                                val showBookmarksInOverflow = !bottomToolbarVisible || inSelection || isRecycleBin
-                                if (showBookmarksInOverflow) {
-                                    DropdownMenuItem(
-                                        text = { Text(text = stringResource(R.string.bookmarks)) },
-                                        onClick = {
-                                            activeTab.toggleBookmarksDialog(true)
-                                            showOptionsMenu = false
-                                        },
-                                        leadingIcon = {
-                                            Icon(imageVector = Icons.Rounded.Bookmark, contentDescription = null)
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                        TopToolbarOverflowItem.SHOW_HIDDEN_FILES.id -> {
-                            if (activeTab is FilesTab) {
-                                val showHiddenFiles = prefs.showHiddenFiles
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = stringResource(R.string.show_hidden_files)
-                                        )
-                                    },
-                                    onClick = {
-                                        prefs.showHiddenFiles = !showHiddenFiles
-                                        activeTab.onTabResumed()
-                                        showOptionsMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.RemoveRedEye,
-                                            contentDescription = null
-                                        )
-                                    },
-                                    trailingIcon = {
-                                        Icon(
-                                            imageVector = if (showHiddenFiles)
-                                                Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
-                                            contentDescription = null
-                                        )
-                                    }
-                                )
-                            }
-                        }
-
-                        TopToolbarOverflowItem.VIEW_TYPE.id -> {
-                            if (activeTab is FilesTab) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(text = stringResource(R.string.view_type))
-                                    },
-                                    onClick = {
-                                        activeTab.toggleViewConfigDialog(true)
-                                        showOptionsMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ViewComfy,
-                                            contentDescription = null
-                                        )
-                                    }
-                                )
-                            }
-                        }
-
-                        TopToolbarOverflowItem.CUSTOMIZE_HOME_TAB.id -> {
-                            if (activeTab is HomeTab) {
-                                DropdownMenuItem(
-                                    text = { Text(text = stringResource(R.string.customize_home_tab)) },
-                                    onClick = {
-                                        activeTab.showCustomizeHomeTabDialog = true
-                                        showOptionsMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.EditAttributes,
-                                            contentDescription = null
-                                        )
-                                    }
-                                )
-                            }
-                        }
-
-                        TopToolbarOverflowItem.MANAGE_STARTUP_TABS.id -> {
-                            DropdownMenuItem(
-                                text = { Text(text = stringResource(R.string.manage_startup_tabs)) },
-                                onClick = {
-                                    mainActivityManager.toggleStartupTabsDialog(true)
-                                    showOptionsMenu = false
+                                    Icon(imageVector = PrismIcons.Upgrade, contentDescription = null)
                                 },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.AutoAwesomeMotion,
-                                        contentDescription = null
+                                index = itemIndex,
+                                count = itemCount,
+                            )
+                        }
+                    }
+
+                    overflowConfigs.forEach { itemConfig ->
+                        val shouldForceDrawer = itemConfig.id == TopToolbarOverflowItem.DRAWER_MENU.id && isHamburgerDisabledOnToolbar
+                        if (!itemConfig.isEnabled && !shouldForceDrawer) return@forEach
+
+                        when (itemConfig.id) {
+                            TopToolbarOverflowItem.DRAWER_MENU.id -> {
+                                add { itemIndex, itemCount ->
+                                    SegmentedDropdownMenuItem(
+                                        text = { Text(text = stringResource(R.string.navigation_drawer)) },
+                                        onClick = {
+                                            mainActivityManager.toggleAppInfoDialog(true)
+                                            showOptionsMenu = false
+                                        },
+                                        leadingIcon = {
+                                            Icon(imageVector = Icons.Rounded.Menu, contentDescription = null)
+                                        },
+                                        index = itemIndex,
+                                        count = itemCount,
                                     )
                                 }
-                            )
-                        }
+                            }
 
-                        TopToolbarOverflowItem.PREFERENCES.id -> {
-                            DropdownMenuItem(
-                                text = { Text(text = stringResource(R.string.preferences)) },
-                                onClick = {
-                                    context.startActivity(Intent(context, PreferencesActivity::class.java))
-                                    showOptionsMenu = false
-                                },
-                                leadingIcon = {
-                                    Icon(imageVector = Icons.Rounded.Settings, contentDescription = null)
-                                }
-                            )
-                        }
-
-                        TopToolbarOverflowItem.ABOUT.id -> {
-                            if (prefs.hideToolbar || isHamburgerDisabledOnToolbar) {
-                                DropdownMenuItem(
-                                    text = { Text(text = stringResource(R.string.about)) },
-                                    onClick = {
-                                        mainActivityManager.toggleAppInfoDialog(true)
-                                        showOptionsMenu = false
-                                    },
-                                    leadingIcon = {
-                                        Icon(imageVector = Icons.Rounded.Info, contentDescription = null)
+                            TopToolbarOverflowItem.FORWARD.id -> {
+                                if (activeTab is FilesTab && activeTab.canGoForward()) {
+                                    add { itemIndex, itemCount ->
+                                        SegmentedDropdownMenuItem(
+                                            text = { Text(text = stringResource(R.string.forward)) },
+                                            onClick = {
+                                                activeTab.goForward()
+                                                showOptionsMenu = false
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            },
+                                            index = itemIndex,
+                                            count = itemCount,
+                                        )
                                     }
-                                )
+                                }
+                            }
+
+                            TopToolbarOverflowItem.SELECT_ALL.id -> {
+                                if (activeTab is FilesTab) {
+                                    add { itemIndex, itemCount ->
+                                        val selectionVersion = activeTab.dragSelectionVersion
+                                        val visibleSnapshot = activeTab.contentSnapshot
+                                        val isAllSelected = remember(selectionVersion, activeTab.selectedFilesCount, visibleSnapshot) {
+                                            activeTab.areAllVisibleFilesSelected()
+                                        }
+                                        SegmentedDropdownMenuItem(
+                                            text = {
+                                                Text(text = stringResource(if (isAllSelected) R.string.deselect_all else R.string.select_all))
+                                            },
+                                            onClick = {
+                                                activeTab.selectAllFiles(invertIfAllSelected = true)
+                                                showOptionsMenu = false
+                                            },
+                                            leadingIcon = {
+                                                Icon(imageVector = Icons.Rounded.SelectAll, contentDescription = null)
+                                            },
+                                            index = itemIndex,
+                                            count = itemCount,
+                                        )
+                                    }
+                                }
+                            }
+
+                            TopToolbarOverflowItem.EMPTY_RECYCLE_BIN.id -> {
+                                if (activeTab is FilesTab && isRecycleBin) {
+                                    add { itemIndex, itemCount ->
+                                        SegmentedDropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = stringResource(R.string.empty),
+                                                    color = MaterialTheme.colorScheme.error
+                                                )
+                                            },
+                                            onClick = {
+                                                activeTab.unselectAllFiles(false)
+                                                activeTab.activeFolderContent.forEach {
+                                                    activeTab.selectedFiles[it.uniquePath] = it
+                                                }
+                                                activeTab.quickReloadFiles()
+                                                activeTab.toggleDeleteConfirmationDialog(true)
+                                                showOptionsMenu = false
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.DeleteSweep,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.error
+                                                )
+                                            },
+                                            index = itemIndex,
+                                            count = itemCount,
+                                        )
+                                    }
+                                }
+                            }
+
+                            TopToolbarOverflowItem.PASTE_HERE.id -> {
+                                val pasteDest = (activeTab as? FilesTab)?.let {
+                                    FilesTab.resolvePasteDestination(it.activeFolder, it.selectedCategory)
+                                }
+                                if (activeTab is FilesTab && mostRecentCopyTask != null && pasteDest != null) {
+                                    val pendingCopyCount = taskManager.pendingTasks.count { it is CopyTask }
+                                    add { itemIndex, itemCount ->
+                                        SegmentedDropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    text = stringResource(
+                                                        if (mostRecentCopyTask.deleteSourceFiles) R.string.move_here else R.string.paste_here
+                                                    )
+                                                )
+                                            },
+                                            onClick = {
+                                                taskManager.runTask(
+                                                    mostRecentCopyTask.id,
+                                                    CopyTaskParameters(pasteDest)
+                                                )
+                                                activeTab.unselectAllFiles()
+                                                showOptionsMenu = false
+                                            },
+                                            leadingIcon = {
+                                                Icon(imageVector = Icons.Rounded.ContentPaste, contentDescription = null)
+                                            },
+                                            index = itemIndex,
+                                            count = itemCount,
+                                        )
+                                    }
+                                    if (pendingCopyCount >= 2) {
+                                        add { itemIndex, itemCount ->
+                                            SegmentedDropdownMenuItem(
+                                                text = { Text("Paste / Move all ($pendingCopyCount queued)") },
+                                                onClick = {
+                                                    taskManager.runAllCopyTasks(CopyTaskParameters(pasteDest))
+                                                    activeTab.unselectAllFiles()
+                                                    showOptionsMenu = false
+                                                },
+                                                leadingIcon = {
+                                                    Icon(imageVector = Icons.Rounded.ContentPaste, contentDescription = null)
+                                                },
+                                                index = itemIndex,
+                                                count = itemCount,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            TopToolbarOverflowItem.CREATE_NEW.id -> {
+                                val isCreateDisabledOnToolbar = buttonConfigs.find { it.id == TopToolbarButtonItem.CREATE_NEW.id }?.isEnabled == false
+                                if (activeTab is FilesTab && (prefs.disableTabBar || isLandscapeMenu || isCreateDisabledOnToolbar) && !isRecycleBin) {
+                                    add { itemIndex, itemCount ->
+                                        SegmentedDropdownMenuItem(
+                                            text = { Text(text = stringResource(R.string.create_new)) },
+                                            onClick = {
+                                                activeTab.toggleCreateNewFileDialog(true)
+                                                showOptionsMenu = false
+                                            },
+                                            leadingIcon = {
+                                                Icon(imageVector = Icons.Rounded.Add, contentDescription = null)
+                                            },
+                                            index = itemIndex,
+                                            count = itemCount,
+                                        )
+                                    }
+                                }
+                            }
+
+                            TopToolbarOverflowItem.TASKS.id -> {
+                                if (activeTab is FilesTab) {
+                                    val bottomToolbarVisible = prefs.enableBottomToolbar
+                                    val inSelection = activeTab.selectedFiles.isNotEmpty()
+                                    val showTasksInOverflow = !bottomToolbarVisible || inSelection || isRecycleBin
+                                    if (showTasksInOverflow) {
+                                        add { itemIndex, itemCount ->
+                                            SegmentedDropdownMenuItem(
+                                                text = { Text(text = stringResource(R.string.tasks)) },
+                                                onClick = {
+                                                    activeTab.toggleTasksPanel(true)
+                                                    showOptionsMenu = false
+                                                },
+                                                leadingIcon = {
+                                                    Icon(imageVector = Icons.Rounded.AddTask, contentDescription = null)
+                                                },
+                                                index = itemIndex,
+                                                count = itemCount,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            TopToolbarOverflowItem.BOOKMARKS.id -> {
+                                if (activeTab is FilesTab) {
+                                    val bottomToolbarVisible = prefs.enableBottomToolbar
+                                    val inSelection = activeTab.selectedFiles.isNotEmpty()
+                                    val showBookmarksInOverflow = !bottomToolbarVisible || inSelection || isRecycleBin
+                                    if (showBookmarksInOverflow) {
+                                        add { itemIndex, itemCount ->
+                                            SegmentedDropdownMenuItem(
+                                                text = { Text(text = stringResource(R.string.bookmarks)) },
+                                                onClick = {
+                                                    activeTab.toggleBookmarksDialog(true)
+                                                    showOptionsMenu = false
+                                                },
+                                                leadingIcon = {
+                                                    Icon(imageVector = Icons.Rounded.Bookmark, contentDescription = null)
+                                                },
+                                                index = itemIndex,
+                                                count = itemCount,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            TopToolbarOverflowItem.SHOW_HIDDEN_FILES.id -> {
+                                if (activeTab is FilesTab) {
+                                    add { itemIndex, itemCount ->
+                                        val showHiddenFiles = prefs.showHiddenFiles
+                                        SegmentedDropdownMenuItem(
+                                            text = { Text(text = stringResource(R.string.show_hidden_files)) },
+                                            onClick = {
+                                                prefs.showHiddenFiles = !showHiddenFiles
+                                                activeTab.onTabResumed()
+                                                showOptionsMenu = false
+                                            },
+                                            leadingIcon = {
+                                                Icon(imageVector = Icons.Rounded.RemoveRedEye, contentDescription = null)
+                                            },
+                                            trailingIcon = {
+                                                Icon(
+                                                    imageVector = if (showHiddenFiles)
+                                                        Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
+                                                    contentDescription = null
+                                                )
+                                            },
+                                            index = itemIndex,
+                                            count = itemCount,
+                                        )
+                                    }
+                                }
+                            }
+
+                            TopToolbarOverflowItem.VIEW_TYPE.id -> {
+                                if (activeTab is FilesTab) {
+                                    add { itemIndex, itemCount ->
+                                        SegmentedDropdownMenuItem(
+                                            text = { Text(text = stringResource(R.string.view_type)) },
+                                            onClick = {
+                                                activeTab.toggleViewConfigDialog(true)
+                                                showOptionsMenu = false
+                                            },
+                                            leadingIcon = {
+                                                Icon(imageVector = Icons.Rounded.ViewComfy, contentDescription = null)
+                                            },
+                                            index = itemIndex,
+                                            count = itemCount,
+                                        )
+                                    }
+                                }
+                            }
+
+                            TopToolbarOverflowItem.CUSTOMIZE_HOME_TAB.id -> {
+                                if (activeTab is HomeTab) {
+                                    add { itemIndex, itemCount ->
+                                        SegmentedDropdownMenuItem(
+                                            text = { Text(text = stringResource(R.string.customize_home_tab)) },
+                                            onClick = {
+                                                activeTab.showCustomizeHomeTabDialog = true
+                                                showOptionsMenu = false
+                                            },
+                                            leadingIcon = {
+                                                Icon(imageVector = Icons.Rounded.EditAttributes, contentDescription = null)
+                                            },
+                                            index = itemIndex,
+                                            count = itemCount,
+                                        )
+                                    }
+                                }
+                            }
+
+                            TopToolbarOverflowItem.MANAGE_STARTUP_TABS.id -> {
+                                add { itemIndex, itemCount ->
+                                    SegmentedDropdownMenuItem(
+                                        text = { Text(text = stringResource(R.string.manage_startup_tabs)) },
+                                        onClick = {
+                                            mainActivityManager.toggleStartupTabsDialog(true)
+                                            showOptionsMenu = false
+                                        },
+                                        leadingIcon = {
+                                            Icon(imageVector = Icons.Rounded.AutoAwesomeMotion, contentDescription = null)
+                                        },
+                                        index = itemIndex,
+                                        count = itemCount,
+                                    )
+                                }
+                            }
+
+                            TopToolbarOverflowItem.PREFERENCES.id -> {
+                                add { itemIndex, itemCount ->
+                                    SegmentedDropdownMenuItem(
+                                        text = { Text(text = stringResource(R.string.preferences)) },
+                                        onClick = {
+                                            context.startActivity(Intent(context, PreferencesActivity::class.java))
+                                            showOptionsMenu = false
+                                        },
+                                        leadingIcon = {
+                                            Icon(imageVector = Icons.Rounded.Settings, contentDescription = null)
+                                        },
+                                        index = itemIndex,
+                                        count = itemCount,
+                                    )
+                                }
+                            }
+
+                            TopToolbarOverflowItem.ABOUT.id -> {
+                                if (prefs.hideToolbar || isHamburgerDisabledOnToolbar) {
+                                    add { itemIndex, itemCount ->
+                                        SegmentedDropdownMenuItem(
+                                            text = { Text(text = stringResource(R.string.about)) },
+                                            onClick = {
+                                                mainActivityManager.toggleAppInfoDialog(true)
+                                                showOptionsMenu = false
+                                            },
+                                            leadingIcon = {
+                                                Icon(imageVector = Icons.Rounded.Info, contentDescription = null)
+                                            },
+                                            index = itemIndex,
+                                            count = itemCount,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
+
+                menuItems.forEachIndexed { itemIndex, item ->
+                    item(itemIndex, menuItems.size)
+                }
+
                 val activeRemoteSmb = (activeTab as? FilesTab)?.activeFolder as?
                     com.techflyers.compose.file.explorer.screen.main.tab.files.holder.RemoteFileHolder
                 if (activeRemoteSmb != null && activeRemoteSmb.connection.type.equals("LAN/SMB", ignoreCase = true)) {
                     val hideAdmin = activeRemoteSmb.connection.effectiveSmbHideAdminShares
-                    HorizontalDivider()
-                    DropdownMenuItem(
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SegmentedDropdownMenuItem(
                         text = { Text("Hide admin ($) shares") },
                         leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.VisibilityOff,
-                                contentDescription = null
-                            )
+                            Icon(imageVector = Icons.Rounded.VisibilityOff, contentDescription = null)
                         },
                         trailingIcon = {
                             Icon(
@@ -1122,6 +1177,8 @@ fun MoreOptionsButton(modifier: Modifier = Modifier) {
                                 contentDescription = null
                             )
                         },
+                        index = 0,
+                        count = 1,
                         onClick = {
                             val updatedConn = activeRemoteSmb.connection.copy(smbHideAdminShares = !hideAdmin)
                             com.techflyers.compose.file.explorer.screen.main.tab.files.service.remote.NetworkConnectionsService
@@ -1209,30 +1266,38 @@ fun QuickSortButton(tab: FilesTab, modifier: Modifier = Modifier) {
                 )
             }
 
-            DropdownMenu(
+            SegmentedDropdownMenu(
                 expanded = showMenu,
                 onDismissRequest = { showMenu = false },
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
             ) {
-                Text(
-                    text = stringResource(R.string.sort_by_first),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
+                Surface(
+                    shape = RoundedCornerShape(SegmentedMenuOuterRadius),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(R.string.sort_by_first),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
 
-                sortItems.forEach { item ->
+                sortItems.forEachIndexed { index, item ->
                     val isCurrent = currentMethod == item.method &&
                             (item.method == SortingMethod.SORT_BY_SHUFFLED || currentReverse == item.reverse)
 
-                    DropdownMenuItem(
+                    SegmentedDropdownMenuItem(
                         text = {
                             Text(
                                 text = stringResource(item.titleRes),
                                 fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                             )
                         },
+                        selected = isCurrent,
+                        showSelectedCheckmark = true,
+                        index = index,
+                        count = sortItems.size,
                         onClick = {
                             val previousPrefs = tab.sortingPrefs
                             if (applyForThisFolder) {
@@ -1254,26 +1319,18 @@ fun QuickSortButton(tab: FilesTab, modifier: Modifier = Modifier) {
                             Icon(
                                 imageVector = item.icon,
                                 contentDescription = null,
-                                tint = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         },
-                        trailingIcon = {
-                            if (isCurrent) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
                     )
                 }
 
-                HorizontalDivider()
+                Spacer(modifier = Modifier.height(6.dp))
 
                 // Folders First Toggle
-                DropdownMenuItem(
+                SegmentedDropdownMenuItem(
                     text = { Text(text = stringResource(R.string.folders_first)) },
+                    index = 0,
+                    count = 2,
                     onClick = {
                         val previousPrefs = tab.sortingPrefs
                         val newFoldersFirst = !currentFoldersFirst
@@ -1302,8 +1359,10 @@ fun QuickSortButton(tab: FilesTab, modifier: Modifier = Modifier) {
                 )
 
                 // Apply to this folder only Toggle
-                DropdownMenuItem(
+                SegmentedDropdownMenuItem(
                     text = { Text(text = stringResource(R.string.apply_to_this_folder_only)) },
+                    index = 1,
+                    count = 2,
                     onClick = {
                         val previousPrefs = tab.sortingPrefs
                         val newApply = !applyForThisFolder
@@ -1464,7 +1523,7 @@ fun FilesTabSubtitleIndicator(filesTab: FilesTab) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun InlineLandscapeTabBar(
     tabLayoutState: LazyListState,
@@ -1479,7 +1538,8 @@ fun InlineLandscapeTabBar(
         MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.5f)
     val draggedTabBackgroundColor = MaterialTheme.colorScheme.primary
     val draggedTabTextColor = MaterialTheme.colorScheme.surfaceContainerLowest
-    val tabShape = RoundedCornerShape(8.dp)
+    val tabShape = MaterialTheme.shapes.medium
+    val motionScheme = MaterialTheme.motionScheme
 
     val mainActivityManager = globalClass.mainActivityManager
     var from by remember { mutableIntStateOf(-1) }
@@ -1523,13 +1583,13 @@ fun InlineLandscapeTabBar(
     val viewConfig = LocalViewConfiguration.current
 
     Row(
-        modifier = modifier.height(34.dp),
+        modifier = modifier.height(48.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (plusOnLeft) {
             IconButton(
                 onClick = onAddNewTab,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
@@ -1541,7 +1601,7 @@ fun InlineLandscapeTabBar(
         LazyRow(
             modifier = Modifier
                 .weight(1f, fill = false)
-                .heightIn(max = 32.dp),
+                .fillMaxHeight(),
             state = tabLayoutState,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1565,35 +1625,17 @@ fun InlineLandscapeTabBar(
                             }
                         }
 
-                        val backgroundColorAnim = animateColorAsState(
-                            targetValue =
-                                if (isDragged || isDragHovered) {
-                                    draggedTabBackgroundColor
-                                } else if (isCopyHereDestination) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isSelected) 0.9f else 0.55f)
-                                } else if (isSelected) {
-                                    selectedTabBackgroundColor
-                                } else {
-                                    unselectedTabBackgroundColor
-                                },
-                            label = "landscapeTabBg"
-                        )
-
-                        val textColorAnim = animateColorAsState(
-                            targetValue =
-                                if (isDragged || isDragHovered) {
-                                    draggedTabTextColor
-                                } else if (isCopyHereDestination) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    Color.Unspecified
-                                },
-                            label = "landscapeTabText"
-                        )
-
-                        val alphaAnim = animateFloatAsState(
-                            targetValue = if ((isSelected || isCopyHereDestination || isDragHovered) && draggedItem == -1) 1f else 0.55f,
-                            label = "landscapeTabAlpha"
+                        val tabVisual = rememberTabVisualState(
+                            isSelected = isSelected,
+                            isDragged = isDragged,
+                            isDragHovered = isDragHovered,
+                            isCopyHereDestination = isCopyHereDestination,
+                            anyItemDragging = draggedItem != -1,
+                            draggedBackgroundColor = draggedTabBackgroundColor,
+                            selectedBackgroundColor = selectedTabBackgroundColor,
+                            unselectedBackgroundColor = unselectedTabBackgroundColor,
+                            draggedTextColor = draggedTabTextColor,
+                            unselectedAlpha = 0.55f,
                         )
 
                         var showTabHeaderMenu by remember(tab.slotId) {
@@ -1612,22 +1654,17 @@ fun InlineLandscapeTabBar(
                             }
                         }
 
-                        Row(
+                        Box(
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 76.dp)
                                 .fillMaxHeight()
+                                .heightIn(min = 48.dp)
                                 .padding(end = 4.dp)
                                 .onGloballyPositioned { coords ->
                                     mainActivityManager.registerTabDropTarget(index, coords)
                                 }
-                                .background(
-                                    color = backgroundColorAnim.value,
-                                    shape = tabShape
-                                )
                                 .clip(tabShape)
                                 .combinedClickable(
-                                    indication = null,
-                                    interactionSource = remember { MutableInteractionSource() },
                                     onClick = {
                                         val currentTime = android.os.SystemClock.uptimeMillis()
                                         if (isDragged || draggedItem != -1 || reorderableLazyListState.isAnyItemDragging ||
@@ -1710,40 +1747,62 @@ fun InlineLandscapeTabBar(
                                         )
                                     } else Modifier
                                 ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                            contentAlignment = Alignment.Center
                         ) {
-                            if (tab.isPinned) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PushPin,
-                                    contentDescription = "Pinned tab",
-                                    modifier = Modifier
-                                        .size(13.dp)
-                                        .padding(end = 2.dp)
-                                        .alpha(alphaAnim.value),
-                                    tint = if (isDragged) draggedTabTextColor else MaterialTheme.colorScheme.primary
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .padding(vertical = 6.dp)
+                                    .background(
+                                        color = tabVisual.backgroundColor,
+                                        shape = tabShape
+                                    )
+                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                if (tab.isPinned) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PushPin,
+                                        contentDescription = "Pinned tab",
+                                        modifier = Modifier
+                                            .size(13.dp)
+                                            .padding(end = 2.dp)
+                                            .alpha(tabVisual.contentAlpha),
+                                        tint = if (isDragged) draggedTabTextColor else MaterialTheme.colorScheme.primary
+                                    )
+                                    Space(2.dp)
+                                }
+                                if (isCopyHereDestination) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoveToInbox,
+                                        contentDescription = "Copy here destination",
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .alpha(tabVisual.contentAlpha),
+                                        tint = if (isDragged) draggedTabTextColor else MaterialTheme.colorScheme.primary
+                                    )
+                                    Space(3.dp)
+                                }
+                                Text(
+                                    modifier = Modifier.alpha(tabVisual.contentAlpha),
+                                    text = tab.header,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    fontWeight = if (isSelected || isCopyHereDestination) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = tabVisual.textColor
                                 )
-                                Space(2.dp)
                             }
-                            if (isCopyHereDestination) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MoveToInbox,
-                                    contentDescription = "Copy here destination",
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .alpha(alphaAnim.value),
-                                    tint = if (isDragged) draggedTabTextColor else MaterialTheme.colorScheme.primary
-                                )
-                                Space(3.dp)
-                            }
-                            Text(
-                                modifier = Modifier.alpha(alphaAnim.value),
-                                text = tab.header,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                fontWeight = if (isSelected || isCopyHereDestination) FontWeight.SemiBold else FontWeight.Normal,
-                                color = textColorAnim.value
+                            ActiveTabIndicator(
+                                scale = tabVisual.indicatorScale,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 6.dp),
+                                width = 20.dp,
+                                height = 2.5.dp,
                             )
                             if (showTabHeaderMenu && !isDragged && draggedItem == -1 && !reorderableLazyListState.isAnyItemDragging) {
                                 OptionsMenu(
@@ -1762,7 +1821,7 @@ fun InlineLandscapeTabBar(
         if (!plusOnLeft) {
             IconButton(
                 onClick = onAddNewTab,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
@@ -1840,7 +1899,7 @@ fun InlineToolbarBreadcrumb(
 
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .clip(CircleShape)
                     .onGloballyPositioned { coordinates ->
                         if (!isHomeCurrentFolder) {
@@ -1850,12 +1909,12 @@ fun InlineToolbarBreadcrumb(
                     .then(
                         if (isHomeHovered && isHomeValid) {
                             Modifier
-                                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp))
-                                .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small)
+                                .border(1.5.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
                         } else if (isHomeHovered && !isHomeValid) {
                             Modifier
-                                .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                                .border(1.5.dp, MaterialTheme.colorScheme.error, RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f), MaterialTheme.shapes.small)
+                                .border(1.5.dp, MaterialTheme.colorScheme.error, MaterialTheme.shapes.small)
                         } else Modifier
                     )
                     .combinedClickable(
@@ -1912,17 +1971,18 @@ fun InlineToolbarBreadcrumb(
                                 .then(
                                     if (isHovered && isValidTarget) {
                                         Modifier
-                                            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp))
-                                            .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
+                                            .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small)
+                                            .border(1.5.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
                                     } else if (isHovered && !isValidTarget) {
                                         Modifier
-                                            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                                            .border(1.5.dp, MaterialTheme.colorScheme.error, RoundedCornerShape(8.dp))
+                                            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f), MaterialTheme.shapes.small)
+                                            .border(1.5.dp, MaterialTheme.colorScheme.error, MaterialTheme.shapes.small)
                                     } else Modifier
                                 )
                         ) {
-                            Text(
+                            Box(
                                 modifier = Modifier
+                                    .heightIn(min = 48.dp)
                                     .clip(CircleShape)
                                     .combinedClickable(
                                         onClick = {
@@ -1951,26 +2011,30 @@ fun InlineToolbarBreadcrumb(
                                             showMsg(R.string.path_copied_to_clipboard)
                                         }
                                     )
-                                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    .alpha(
+                                    .padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    modifier = Modifier.alpha(
                                         when {
                                             isHighlighted -> 1f
                                             isHistorySegment -> 0.45f
                                             else -> 0.85f
                                         }
                                     ),
-                                text = item.displayName
-                                    .orIf(stringResource(id = R.string.internal_storage)) {
-                                        item.uniquePath == Environment.getExternalStorageDirectory().absolutePath
-                                    }
-                                    .orIf(stringResource(id = R.string.root)) {
-                                        item.uniquePath == File.separator
-                                    },
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                fontWeight = if (isHighlighted) FontWeight.Medium else FontWeight.Normal,
-                                color = if (isHighlighted) highlightedColor else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                                    text = item.displayName
+                                        .orIf(stringResource(id = R.string.internal_storage)) {
+                                            item.uniquePath == Environment.getExternalStorageDirectory().absolutePath
+                                        }
+                                        .orIf(stringResource(id = R.string.root)) {
+                                            item.uniquePath == File.separator
+                                        },
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    fontWeight = if (isHighlighted) FontWeight.Medium else FontWeight.Normal,
+                                    color = if (isHighlighted) highlightedColor else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }

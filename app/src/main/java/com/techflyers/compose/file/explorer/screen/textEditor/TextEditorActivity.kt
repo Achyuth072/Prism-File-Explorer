@@ -47,7 +47,7 @@ class TextEditorActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableTransparentEdgeToEdge()
         checkPermissions()
     }
 

@@ -54,10 +54,11 @@ class OpenWithDispatchActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableTransparentEdgeToEdge()
         checkPermissions()
     }
 
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     override fun onPermissionGranted() {
         val uri = extractUri()
         if (uri == null) {
@@ -77,7 +78,7 @@ class OpenWithDispatchActivity : BaseActivity() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            CircularProgressIndicator()
+                            ContainedLoadingIndicator()
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
                                 text = stringResource(R.string.opening_file),

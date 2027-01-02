@@ -84,7 +84,7 @@ class FilePickerActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableTransparentEdgeToEdge()
 
         parsePickerIntent()
         checkPermissions()
@@ -114,7 +114,7 @@ class FilePickerActivity : BaseActivity() {
         }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
+    @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
     @Composable
     private fun FilePickerScreen() {
         val context = LocalContext.current
@@ -678,7 +678,7 @@ class FilePickerActivity : BaseActivity() {
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator()
+                        ContainedLoadingIndicator()
                     }
                 } else if (remoteLoadError != null) {
                     Box(
@@ -768,7 +768,7 @@ class FilePickerActivity : BaseActivity() {
                                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 modifier = Modifier.padding(vertical = 8.dp)
                             ) {
-                                CircularProgressIndicator()
+                                LoadingIndicator(modifier = Modifier.size(32.dp))
                                 Text(stringResource(R.string.loading))
                             }
                         },

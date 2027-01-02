@@ -39,7 +39,19 @@ import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewComfy
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.ui.text.style.TextOverflow
+import com.techflyers.compose.file.explorer.common.ui.BottomSheetDialog
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.SheetTitle
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -310,6 +322,7 @@ object TopToolbarConfigUtils {
     fun serialize(configs: List<TopToolbarItemConfig>): String = appJson.encodeToString(configs)
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TopToolbarSettingsDialog(
     onDismiss: () -> Unit
@@ -337,67 +350,94 @@ fun TopToolbarSettingsDialog(
         prefs.topToolbarOverflowConfig = TopToolbarConfigUtils.serialize(overflowConfigs.toList())
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = {
-            Icon(
-                imageVector = Icons.Rounded.Tune,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-        },
-        title = {
-            Text(
+    BottomSheetDialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 20.dp)
+        ) {
+            SheetTitle(
                 text = if (prefs.enableBottomToolbar) "Customize Bottom Toolbar" else "Customize Top Toolbar",
-                style = MaterialTheme.typography.titleMedium
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
             )
-        },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                // Section selector chips: Toolbar Buttons vs Overflow Menu
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+
+            Space(12.dp)
+
+            val sectionToggleColors = ToggleButtonDefaults.colors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ToggleButton(
+                    checked = selectedSection == 0,
+                    onCheckedChange = { if (it) selectedSection = 0 },
+                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                    colors = sectionToggleColors,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 40.dp)
                 ) {
-                    FilterChip(
-                        selected = selectedSection == 0,
-                        onClick = { selectedSection = 0 },
-                        label = { Text("Toolbar Buttons") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Menu,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
+                    Icon(
+                        imageVector = Icons.Rounded.Menu,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
                     )
-                    FilterChip(
-                        selected = selectedSection == 1,
-                        onClick = { selectedSection = 1 },
-                        label = { Text("Menu (⋮) Items") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        modifier = Modifier.weight(1f)
+                    Space(6.dp)
+                    Text(
+                        text = "Toolbar",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                ToggleButton(
+                    checked = selectedSection == 1,
+                    onCheckedChange = { if (it) selectedSection = 1 },
+                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                    colors = sectionToggleColors,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 40.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Space(6.dp)
+                    Text(
+                        text = "Menu (⋮)",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
 
-                Space(8.dp)
+            Space(12.dp)
 
-                if (selectedSection == 0) {
-                    // Subtitle / folder & file counts toggle
+            if (selectedSection == 0) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clipSegmented(segmentedCardShape(0, 2))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .clickable { prefs.showToolbarSubtitle = !prefs.showToolbarSubtitle }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -411,251 +451,287 @@ fun TopToolbarSettingsDialog(
                                 modifier = Modifier.size(20.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
-                            Space(8.dp)
+                            Space(12.dp)
                             Column {
                                 Text(
                                     text = "Show folder & file counts subtitle",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Display folder/file counts and selection size under the title",
+                                    text = "Display counts and selection size under the title",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
-                        Space(8.dp)
+                        Space(12.dp)
                         Switch(
                             checked = prefs.showToolbarSubtitle,
                             onCheckedChange = { prefs.showToolbarSubtitle = it }
                         )
                     }
 
-                    Space(6.dp)
-
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clipSegmented(segmentedCardShape(1, 2))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .clickable { prefs.disableTabBar = !prefs.disableTabBar }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Single-row tab switcher",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Title,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.primary
                             )
-                            Text(
-                                text = "Show compact inline tab dropdown inside the toolbar instead of a separate tab bar",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Space(12.dp)
+                            Column {
+                                Text(
+                                    text = "Single-row tab switcher",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Inline tab dropdown inside the toolbar instead of a separate tab bar",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
-                        Space(8.dp)
+                        Space(12.dp)
                         Switch(
                             checked = prefs.disableTabBar,
                             onCheckedChange = { prefs.disableTabBar = it }
                         )
                     }
+                }
 
-                    Space(8.dp)
+                Space(12.dp)
 
-                    val listState = rememberLazyListState()
-                    val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
-                        buttonConfigs.add(to.index, buttonConfigs.removeAt(from.index))
-                        saveButtonConfigs()
-                    }
+                val listState = rememberLazyListState()
+                val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
+                    buttonConfigs.add(to.index, buttonConfigs.removeAt(from.index))
+                    saveButtonConfigs()
+                }
 
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 320.dp)
-                    ) {
-                        itemsIndexed(buttonConfigs, key = { _, item -> item.id }) { index, item ->
-                            val buttonMeta = TopToolbarButtonItem.fromId(item.id)
-                            if (buttonMeta != null) {
-                                ReorderableItem(reorderableState, key = item.id) { isDragging ->
-                                    val bgAnim by animateColorAsState(
-                                        targetValue = if (isDragging) {
-                                            MaterialTheme.colorScheme.surfaceContainerHighest
-                                        } else {
-                                            MaterialTheme.colorScheme.surface
-                                        },
-                                        label = "toolbarBtnDragBg"
-                                    )
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 2.dp)
-                                            .background(bgAnim, RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 4.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap),
+                    contentPadding = PaddingValues(bottom = 8.dp)
+                ) {
+                    itemsIndexed(buttonConfigs, key = { _, item -> item.id }) { index, item ->
+                        val buttonMeta = TopToolbarButtonItem.fromId(item.id)
+                        if (buttonMeta != null) {
+                            val shape = segmentedCardShape(index, buttonConfigs.size)
+                            ReorderableItem(reorderableState, key = item.id) { isDragging ->
+                                val bgAnim by animateColorAsState(
+                                    targetValue = if (isDragging) {
+                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    },
+                                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                    label = "toolbarBtnDragBg"
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clipSegmented(shape)
+                                        .background(bgAnim)
+                                        .padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    IconButton(
+                                        modifier = Modifier.longPressDraggableHandle(),
+                                        onClick = {}
                                     ) {
-                                        IconButton(
-                                            modifier = Modifier.longPressDraggableHandle(),
-                                            onClick = {}
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.DragHandle,
-                                                contentDescription = "Reorder",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
                                         Icon(
-                                            imageVector = buttonMeta.icon,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp),
-                                            tint = if (item.isEnabled) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.outline
-                                            }
-                                        )
-                                        Space(8.dp)
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = buttonMeta.label,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.Medium,
-                                                color = if (item.isEnabled) {
-                                                    MaterialTheme.colorScheme.onSurface
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                                                }
-                                            )
-                                            Text(
-                                                text = buttonMeta.subtitle,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                                    alpha = if (item.isEnabled) 0.85f else 0.45f
-                                                )
-                                            )
-                                        }
-                                        Switch(
-                                            checked = item.isEnabled,
-                                            onCheckedChange = { checked ->
-                                                buttonConfigs[index] = item.copy(isEnabled = checked)
-                                                saveButtonConfigs()
-                                            }
+                                            imageVector = Icons.Default.DragHandle,
+                                            contentDescription = "Reorder",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    val overflowListState = rememberLazyListState()
-                    val reorderableOverflowState = rememberReorderableLazyListState(overflowListState) { from, to ->
-                        overflowConfigs.add(to.index, overflowConfigs.removeAt(from.index))
-                        saveOverflowConfigs()
-                    }
-
-                    LazyColumn(
-                        state = overflowListState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 360.dp)
-                    ) {
-                        itemsIndexed(overflowConfigs, key = { _, item -> item.id }) { index, item ->
-                            val overflowMeta = TopToolbarOverflowItem.fromId(item.id)
-                            if (overflowMeta != null) {
-                                ReorderableItem(reorderableOverflowState, key = item.id) { isDragging ->
-                                    val bgAnim by animateColorAsState(
-                                        targetValue = if (isDragging) {
-                                            MaterialTheme.colorScheme.surfaceContainerHighest
+                                    Icon(
+                                        imageVector = buttonMeta.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = if (item.isEnabled) {
+                                            MaterialTheme.colorScheme.primary
                                         } else {
-                                            MaterialTheme.colorScheme.surface
-                                        },
-                                        label = "toolbarOverflowDragBg"
-                                    )
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 2.dp)
-                                            .background(bgAnim, RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 4.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        IconButton(
-                                            modifier = Modifier.longPressDraggableHandle(),
-                                            onClick = {}
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.DragHandle,
-                                                contentDescription = "Reorder",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                            MaterialTheme.colorScheme.outline
                                         }
-                                        Icon(
-                                            imageVector = overflowMeta.icon,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp),
-                                            tint = if (item.isEnabled) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.outline
-                                            }
-                                        )
-                                        Space(8.dp)
+                                    )
+                                    Space(12.dp)
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = overflowMeta.label,
-                                            modifier = Modifier.weight(1f),
+                                            text = buttonMeta.label,
                                             style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
                                             color = if (item.isEnabled) {
                                                 MaterialTheme.colorScheme.onSurface
                                             } else {
                                                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                                             }
                                         )
-                                        Switch(
-                                            checked = item.isEnabled,
-                                            onCheckedChange = { checked ->
-                                                overflowConfigs[index] = item.copy(isEnabled = checked)
-                                                saveOverflowConfigs()
-                                            }
+                                        Text(
+                                            text = buttonMeta.subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                                alpha = if (item.isEnabled) 0.85f else 0.45f
+                                            )
                                         )
                                     }
+                                    Space(8.dp)
+                                    Switch(
+                                        checked = item.isEnabled,
+                                        onCheckedChange = { checked ->
+                                            buttonConfigs[index] = item.copy(isEnabled = checked)
+                                            saveButtonConfigs()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                val overflowListState = rememberLazyListState()
+                val reorderableOverflowState = rememberReorderableLazyListState(overflowListState) { from, to ->
+                    overflowConfigs.add(to.index, overflowConfigs.removeAt(from.index))
+                    saveOverflowConfigs()
+                }
+
+                LazyColumn(
+                    state = overflowListState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap),
+                    contentPadding = PaddingValues(bottom = 8.dp)
+                ) {
+                    itemsIndexed(overflowConfigs, key = { _, item -> item.id }) { index, item ->
+                        val overflowMeta = TopToolbarOverflowItem.fromId(item.id)
+                        if (overflowMeta != null) {
+                            val shape = segmentedCardShape(index, overflowConfigs.size)
+                            ReorderableItem(reorderableOverflowState, key = item.id) { isDragging ->
+                                val bgAnim by animateColorAsState(
+                                    targetValue = if (isDragging) {
+                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
+                                    },
+                                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                                    label = "toolbarOverflowDragBg"
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clipSegmented(shape)
+                                        .background(bgAnim)
+                                        .padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    IconButton(
+                                        modifier = Modifier.longPressDraggableHandle(),
+                                        onClick = {}
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.DragHandle,
+                                            contentDescription = "Reorder",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = overflowMeta.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = if (item.isEnabled) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outline
+                                        }
+                                    )
+                                    Space(12.dp)
+                                    Text(
+                                        text = overflowMeta.label,
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (item.isEnabled) {
+                                            MaterialTheme.colorScheme.onSurface
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                        }
+                                    )
+                                    Space(8.dp)
+                                    Switch(
+                                        checked = item.isEnabled,
+                                        onCheckedChange = { checked ->
+                                            overflowConfigs[index] = item.copy(isEnabled = checked)
+                                            saveOverflowConfigs()
+                                        }
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    if (selectedSection == 0) {
-                        prefs.showToolbarSubtitle = true
-                        buttonConfigs.clear()
-                        buttonConfigs.addAll(TopToolbarButtonItem.defaultConfigs())
-                        saveButtonConfigs()
-                    } else {
-                        overflowConfigs.clear()
-                        overflowConfigs.addAll(TopToolbarOverflowItem.defaultConfigs())
-                        saveOverflowConfigs()
-                    }
-                }
+
+            Space(8.dp)
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            )
+            Space(8.dp)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.RestartAlt,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Space(4.dp)
-                Text(stringResource(R.string.reset))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.close))
+                TextButton(
+                    onClick = {
+                        if (selectedSection == 0) {
+                            prefs.showToolbarSubtitle = true
+                            buttonConfigs.clear()
+                            buttonConfigs.addAll(TopToolbarButtonItem.defaultConfigs())
+                            saveButtonConfigs()
+                        } else {
+                            overflowConfigs.clear()
+                            overflowConfigs.addAll(TopToolbarOverflowItem.defaultConfigs())
+                            saveOverflowConfigs()
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.RestartAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Space(6.dp)
+                    Text(stringResource(R.string.reset))
+                }
+                FilledTonalButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.close))
+                }
             }
         }
-    )
+    }
 }

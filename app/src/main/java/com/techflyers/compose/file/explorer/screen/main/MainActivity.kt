@@ -1,6 +1,7 @@
 package com.techflyers.compose.file.explorer.screen.main
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.PowerManager
@@ -29,9 +30,10 @@ import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -123,7 +125,7 @@ class MainActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         isRestoringFromSavedState = savedInstanceState != null
         globalClass.logger.recordBreadcrumb("MainActivity", "onCreate start restoring=$isRestoringFromSavedState")
-        enableEdgeToEdge()
+        enableTransparentEdgeToEdge()
         // Initialize Shizuku access manager (registers binder listeners)
         try {
             ShizukuManager.initialize()
@@ -677,6 +679,7 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Composable
     fun ColumnScope.TabsPager(
         state: MainActivityState,
@@ -693,7 +696,7 @@ class MainActivity : BaseActivity() {
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                CircularProgressIndicator()
+                LoadingIndicator()
             }
         } else {
             val pagerState = rememberPagerState(initialPage = state.selectedTabIndex) {

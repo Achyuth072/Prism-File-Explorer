@@ -69,7 +69,7 @@ class ShareReceiverActivity : BaseActivity() {
     private var sharedText by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableTransparentEdgeToEdge()
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
         extractSharedData()
@@ -125,6 +125,7 @@ class ShareReceiverActivity : BaseActivity() {
         }
     }
 
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Composable
     fun ShareReceiverScreen() {
         var currentHolder by remember {
@@ -451,7 +452,7 @@ class ShareReceiverActivity : BaseActivity() {
                     Box(modifier = Modifier.weight(1f)) {
                         if (isLoadingFolder) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(modifier = Modifier.size(32.dp))
+                                LoadingIndicator(modifier = Modifier.size(32.dp))
                             }
                         } else {
                             val listState = rememberLazyListState()
@@ -612,7 +613,7 @@ class ShareReceiverActivity : BaseActivity() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                            LoadingIndicator(color = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(
                                 text = getString(R.string.saving),

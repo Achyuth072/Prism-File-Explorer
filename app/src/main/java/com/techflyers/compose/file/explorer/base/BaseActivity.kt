@@ -131,6 +131,13 @@ abstract class BaseActivity : AppCompatActivity() {
         }
     }
 
+    protected fun enableTransparentEdgeToEdge() {
+        enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+    }
+
     open fun onPermissionGranted() {}
 
     protected fun checkPermissions() {
@@ -138,7 +145,7 @@ abstract class BaseActivity : AppCompatActivity() {
             onPermissionGranted()
             return
         } else {
-            enableEdgeToEdge()
+            enableTransparentEdgeToEdge()
             setContent {
                 FileExplorerTheme {
                     StoragePermissionScreen(

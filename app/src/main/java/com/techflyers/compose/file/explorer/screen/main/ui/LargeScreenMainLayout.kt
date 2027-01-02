@@ -2,13 +2,13 @@ package com.techflyers.compose.file.explorer.screen.main.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -25,8 +25,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -37,15 +37,15 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.FileCopy
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,6 +87,7 @@ private enum class SplitPaneSide { LEFT, RIGHT }
  *   active-pane focus tracking, per-pane tab pickers, one-tap Copy/Move to Opposite Pane, and Swap.
  * - Optional right-side Quick Preview & Details [LargeScreenInspectorPane].
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LargeScreenMainLayout(
     state: MainActivityState,
@@ -145,6 +146,7 @@ fun LargeScreenMainLayout(
 
     val effectiveDualPane = dualPaneEnabled && state.tabs.size >= 2
     val effectiveInspectorVisible = inspectorEnabled && (!effectiveDualPane || adaptive.isExtraLargeLandscape)
+    val motionScheme = MaterialTheme.motionScheme
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (!prefs.hideToolbar) {
@@ -194,12 +196,13 @@ fun LargeScreenMainLayout(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
         ) {
             // 1. Left Persistent Sidebar or Compact Navigation Rail
             AnimatedContent(
                 targetState = sidebarExpanded,
                 transitionSpec = {
-                    fadeIn(tween(180)) togetherWith fadeOut(tween(150))
+                    fadeIn(motionScheme.fastEffectsSpec()) togetherWith fadeOut(motionScheme.fastEffectsSpec())
                 },
                 label = "largeScreenSidebarTransition"
             ) { expanded ->
@@ -218,13 +221,19 @@ fun LargeScreenMainLayout(
             }
 
             // 2. Center Workspace: Single-Pane or Dual-Pane
+            val paneEndPadding = if (effectiveInspectorVisible) 0.dp else 6.dp
             if (!effectiveDualPane) {
-                Column(
+                Surface(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        .padding(start = 6.dp, top = 6.dp, bottom = 6.dp, end = paneEndPadding),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surface
                 ) {
-                    singlePaneContent()
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        singlePaneContent()
+                    }
                 }
             } else {
                 val leftTab = state.tabs.firstOrNull { it.id == leftTabId } ?: state.tabs.first()
@@ -236,6 +245,8 @@ fun LargeScreenMainLayout(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        .padding(start = 6.dp, top = 6.dp, bottom = 6.dp, end = paneEndPadding),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     DualPaneColumn(
                         side = SplitPaneSide.LEFT,
@@ -273,11 +284,6 @@ fun LargeScreenMainLayout(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                    )
-
-                    VerticalDivider(
-                        thickness = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
                     )
 
                     DualPaneColumn(
@@ -335,13 +341,13 @@ fun LargeScreenMainLayout(
             AnimatedVisibility(
                 visible = effectiveInspectorVisible,
                 enter = expandHorizontally(
-                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    animationSpec = motionScheme.defaultSpatialSpec(),
                     expandFrom = Alignment.End
-                ) + fadeIn(tween(180)),
+                ) + fadeIn(motionScheme.defaultEffectsSpec()),
                 exit = shrinkHorizontally(
-                    animationSpec = tween(180, easing = FastOutSlowInEasing),
+                    animationSpec = motionScheme.fastSpatialSpec(),
                     shrinkTowards = Alignment.End
-                ) + fadeOut(tween(140))
+                ) + fadeOut(motionScheme.fastEffectsSpec())
             ) {
                 LargeScreenInspectorPane(
                     activeTab = activeTab,
@@ -355,6 +361,7 @@ fun LargeScreenMainLayout(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DualPaneColumn(
     side: SplitPaneSide,
@@ -370,7 +377,18 @@ private fun DualPaneColumn(
     tabContent: @Composable ColumnScope.(Tab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    val motionScheme = MaterialTheme.motionScheme
+    val borderColor by animateColorAsState(
+        targetValue = if (isFocused) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "dualPaneBorder_$side"
+    )
+
+    Surface(
         modifier = modifier.pointerInput(tab.id, isFocused) {
             if (!isFocused) {
                 awaitEachGesture {
@@ -381,33 +399,39 @@ private fun DualPaneColumn(
                     onFocus()
                 }
             }
-        }
+        },
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(width = if (isFocused) 1.5.dp else 1.dp, color = borderColor)
     ) {
-        DualPaneHeaderBar(
-            side = side,
-            tab = tab,
-            oppositeTab = oppositeTab,
-            allTabs = allTabs,
-            isFocused = isFocused,
-            onFocus = onFocus,
-            onSelectTabForPane = onSelectTabForPane,
-            onNewTabForPane = onNewTabForPane,
-            onSwapPanes = onSwapPanes,
-            onCloseSplit = onCloseSplit
-        )
+        Column(modifier = Modifier.fillMaxSize()) {
+            DualPaneHeaderBar(
+                side = side,
+                tab = tab,
+                oppositeTab = oppositeTab,
+                allTabs = allTabs,
+                isFocused = isFocused,
+                onFocus = onFocus,
+                onSelectTabForPane = onSelectTabForPane,
+                onNewTabForPane = onNewTabForPane,
+                onSwapPanes = onSwapPanes,
+                onCloseSplit = onCloseSplit
+            )
 
-        key(tab.id) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                tabContent(tab)
+            key(tab.id) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                ) {
+                    tabContent(tab)
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DualPaneHeaderBar(
     side: SplitPaneSide,
@@ -434,13 +458,23 @@ private fun DualPaneHeaderBar(
         oppositeFilesTab.activeFolder !is VirtualFileHolder &&
         filesTab.activeFolder.uniquePath != oppositeFilesTab.activeFolder.uniquePath
 
+    val motionScheme = MaterialTheme.motionScheme
+    val headerBg by animateColorAsState(
+        targetValue = if (isFocused) MaterialTheme.colorScheme.surfaceContainerHigh
+        else MaterialTheme.colorScheme.surfaceContainerLow,
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "dualPaneHeaderBg_$side"
+    )
+    val accentColor by animateColorAsState(
+        targetValue = if (isFocused) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "dualPaneAccent_$side"
+    )
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                if (isFocused) MaterialTheme.colorScheme.surfaceContainerHigh
-                else MaterialTheme.colorScheme.surfaceContainerLow
-            )
+            .background(headerBg)
             .clickable { onFocus() }
     ) {
         // Active focus accent bar
@@ -448,10 +482,7 @@ private fun DualPaneHeaderBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(2.dp)
-                .background(
-                    if (isFocused) MaterialTheme.colorScheme.primary
-                    else Color.Transparent
-                )
+                .background(accentColor)
         )
 
         Row(
@@ -466,7 +497,7 @@ private fun DualPaneHeaderBar(
             Box(modifier = Modifier.weight(1f)) {
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .clickable {
                             onFocus()
                             showTabMenu = true
@@ -475,7 +506,7 @@ private fun DualPaneHeaderBar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(4.dp),
+                        shape = MaterialTheme.shapes.extraSmall,
                         color = if (isFocused) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = if (isFocused) MaterialTheme.colorScheme.onPrimary
@@ -507,41 +538,34 @@ private fun DualPaneHeaderBar(
                     )
                 }
 
-                DropdownMenu(
+                SegmentedDropdownMenu(
                     expanded = showTabMenu,
-                    onDismissRequest = { showTabMenu = false },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                    onDismissRequest = { showTabMenu = false }
                 ) {
-                    allTabs.forEach { candidate ->
+                    allTabs.forEachIndexed { index, candidate ->
                         val isCurrent = candidate.id == tab.id
                         val candidateLabel = (candidate as? FilesTab)?.tabViewLabel ?: candidate.header
-                        DropdownMenuItem(
+                        SegmentedDropdownMenuItem(
                             text = {
                                 Text(
                                     text = candidateLabel,
-                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isCurrent) MaterialTheme.colorScheme.primary else Color.Unspecified
+                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal
                                 )
                             },
-                            leadingIcon = if (isCurrent) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            } else null,
+                            index = index,
+                            count = allTabs.size,
+                            selected = isCurrent,
                             onClick = {
                                 showTabMenu = false
                                 onSelectTabForPane(candidate)
                             }
                         )
                     }
-                    HorizontalDivider()
-                    DropdownMenuItem(
+                    Spacer(modifier = Modifier.height(6.dp))
+                    SegmentedDropdownMenuItem(
                         text = { Text("New Tab in Pane") },
+                        index = 0,
+                        count = 1,
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
@@ -596,7 +620,7 @@ private fun DualPaneHeaderBar(
             if (onSwapPanes != null) {
                 IconButton(
                     onClick = onSwapPanes,
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SwapHoriz,
@@ -610,7 +634,7 @@ private fun DualPaneHeaderBar(
             if (onCloseSplit != null) {
                 IconButton(
                     onClick = onCloseSplit,
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
@@ -638,7 +662,7 @@ private fun PaneTransferChip(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
     ) {

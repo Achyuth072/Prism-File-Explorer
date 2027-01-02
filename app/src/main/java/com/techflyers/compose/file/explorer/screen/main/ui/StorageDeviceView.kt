@@ -48,6 +48,33 @@ import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.StorageDe
 import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.StorageDeviceType.SAF_STORAGE
 import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.StorageDeviceType.USB_OTG
 
+internal data class StorageDisplayState(
+    val freeBytes: Long,
+    val progress: Float,
+    val isWarning: Boolean,
+    val showReadOnlyLabel: Boolean,
+)
+
+internal fun resolveStorageDisplayState(
+    type: Int,
+    totalSize: Long,
+    usedSize: Long,
+): StorageDisplayState {
+    val freeBytes = (totalSize - usedSize).coerceAtLeast(0L)
+    val progress = if (totalSize > 0L) {
+        (usedSize.toFloat() / totalSize).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val isRoot = type == ROOT
+    return StorageDisplayState(
+        freeBytes = freeBytes,
+        progress = progress,
+        isWarning = !isRoot && progress > 0.85f,
+        showReadOnlyLabel = isRoot && freeBytes == 0L,
+    )
+}
+
 @Composable
 fun StorageDeviceView(
     storageDevice: StorageDevice,
@@ -55,19 +82,19 @@ fun StorageDeviceView(
     onRemove: (() -> Unit)? = null,
     onClick: () -> Unit = {}
 ) {
-    val progress = if (storageDevice.totalSize > 0) {
-        (storageDevice.usedSize.toFloat() / storageDevice.totalSize).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
+    val displayState = resolveStorageDisplayState(
+        type = storageDevice.type,
+        totalSize = storageDevice.totalSize,
+        usedSize = storageDevice.usedSize,
+    )
     val animatedProgress by animateFloatAsState(
-        targetValue = progress,
+        targetValue = displayState.progress,
         animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
         label = "storageProgress"
     )
     val accentColor = when {
         storageDevice.type == ROOT -> MaterialTheme.colorScheme.outline
-        progress > 0.85f -> MaterialTheme.colorScheme.error
+        displayState.isWarning -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.primary
     }
 
@@ -127,10 +154,13 @@ fun StorageDeviceView(
                     }
                 }
                 if (storageDevice.totalSize > 0) {
-                    val free = (storageDevice.totalSize - storageDevice.usedSize).coerceAtLeast(0L)
                     Space(size = 8.dp)
                     Text(
-                        text = stringResource(R.string.free_storage, free.toFormattedSize()),
+                        text = if (displayState.showReadOnlyLabel) {
+                            stringResource(R.string.read_only)
+                        } else {
+                            stringResource(R.string.free_storage, displayState.freeBytes.toFormattedSize())
+                        },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         color = accentColor

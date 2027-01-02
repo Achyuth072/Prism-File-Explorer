@@ -1,18 +1,22 @@
 package com.techflyers.compose.file.explorer.screen.main.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.OverscrollConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +62,10 @@ import com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog.Rena
 import com.techflyers.compose.file.explorer.screen.main.tab.nfile_tools.*
 import com.techflyers.compose.file.explorer.screen.preferences.PreferencesActivity
 import com.techflyers.compose.file.explorer.common.toFormattedSize
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.pressMorphClip
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.StorageDeviceType.INTERNAL_STORAGE
 import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.StorageDeviceType.REMOTE_STORAGE
 import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.StorageDeviceType.ROOT
@@ -82,7 +90,8 @@ fun NFileDrawerContent(
     ModalDrawerSheet(
         modifier = Modifier
             .fillMaxHeight()
-            .width(320.dp)
+            .width(320.dp),
+        drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         NFileSidebarBody(
             isVisible = drawerState.isOpen,
@@ -268,6 +277,7 @@ fun NFileCompactRail(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CompactRailDestination(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -275,21 +285,31 @@ private fun CompactRailDestination(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.secondaryContainer
-    } else {
-        Color.Transparent
-    }
-    val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val motionScheme = MaterialTheme.motionScheme
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            Color.Transparent
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "railDestContainer"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "railDestContent"
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.large)
             .background(containerColor)
             .clickable(onClick = onClick)
             .padding(vertical = 7.dp),
@@ -349,12 +369,10 @@ private fun NFileSidebarBody(
 
     val drawerScroll = rememberScrollState()
 
-    // Refresh connections & storage when sidebar is visible, and auto-update storage periodically
+    // Refresh connections & storage when sidebar is visible, and auto-update storage periodically.
+    // Reset scroll position only after closing so opening never shows a visible jump.
     LaunchedEffect(isVisible) {
         if (isVisible) {
-            if (preferencesManager.drawerAlwaysScrollToTop) {
-                drawerScroll.scrollTo(0)
-            }
             withContext(Dispatchers.IO) {
                 remoteConnections = NetworkConnectionsService.getConnections(context)
                 manager.updateStorageDevices()
@@ -363,6 +381,8 @@ private fun NFileSidebarBody(
                 delay(15_000)
                 manager.updateStorageDevices()
             }
+        } else if (preferencesManager.drawerAlwaysScrollToTop) {
+            drawerScroll.scrollTo(0)
         }
     }
 
@@ -452,6 +472,10 @@ private fun NFileSidebarBody(
                             }
                         } else null
                     ) {
+                        val newTabItemId = "tabs_new_tab"
+                        val isNewTabHidden = newTabItemId in hiddenItems
+                        val showNewTab = isEditMode || !isNewTabHidden
+                        val totalTabRows = tabs.size + if (showNewTab) 1 else 0
                         tabs.forEachIndexed { index, tab ->
                             key(tab.id) {
                                 val label = (tab as? FilesTab)?.tabViewLabel ?: tab.header
@@ -466,6 +490,7 @@ private fun NFileSidebarBody(
                                     index = index,
                                     totalTabs = tabs.size,
                                     isReorderMode = isReorderingTabs || alwaysShowHandles,
+                                    cardShape = segmentedCardShape(index, totalTabRows),
                                     onSelect = {
                                         manager.selectTabAt(index, true)
                                         onNavigate()
@@ -486,9 +511,7 @@ private fun NFileSidebarBody(
                                 )
                             }
                         }
-                        val newTabItemId = "tabs_new_tab"
-                        val isNewTabHidden = newTabItemId in hiddenItems
-                        if (isEditMode || !isNewTabHidden) {
+                        if (showNewTab) {
                             DrawerItem(
                                 icon = Icons.Rounded.Add,
                                 label = stringResource(R.string.new_tab),
@@ -496,6 +519,7 @@ private fun NFileSidebarBody(
                                 textColor = MaterialTheme.colorScheme.secondary,
                                 isEditMode = isEditMode,
                                 isHiddenItem = isNewTabHidden,
+                                cardShape = segmentedCardShape(tabs.size, totalTabRows),
                                 onToggleVisibility = { toggleItemHidden(newTabItemId) }
                             ) {
                                 manager.addDefaultOrOverriddenNewTab()
@@ -563,18 +587,28 @@ private fun NFileSidebarBody(
                         }
                     ) {
                         if (bookmarks.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.no_bookmarks_available),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clipSegmented(segmentedCardShape(0, 1))
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.no_bookmarks_available),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                )
+                            }
                         } else {
-                            bookmarks.forEachIndexed { index, path ->
-                                androidx.compose.runtime.key(path) {
+                            val visibleBookmarks = bookmarks.mapIndexedNotNull { index, path ->
                                 val itemId = "bookmark_$path"
                                 val isHidden = itemId in hiddenItems
-                                if (isEditMode || !isHidden) {
+                                if (isEditMode || !isHidden) Triple(index, path, isHidden) else null
+                            }
+                            visibleBookmarks.forEachIndexed { visibleIndex, (index, path, isHidden) ->
+                                val itemId = "bookmark_$path"
+                                androidx.compose.runtime.key(path) {
                                     val file = File(path)
                                     val customTitle = preferencesManager.getBookmarkTitle(path)
                                     val label = customTitle ?: file.name.ifEmpty { path }
@@ -588,6 +622,7 @@ private fun NFileSidebarBody(
                                         label = label,
                                         isEditMode = isEditMode,
                                         isHiddenItem = isHidden,
+                                        cardShape = segmentedCardShape(visibleIndex, visibleBookmarks.size),
                                         dragOffsetY = dragOffsetY,
                                         isDragging = isBookmarkDragging,
                                         onToggleVisibility = { toggleItemHidden(itemId) },
@@ -655,7 +690,6 @@ private fun NFileSidebarBody(
                                         }
                                     }
                                 }
-                                }
                             }
                         }
                     }
@@ -673,29 +707,42 @@ private fun NFileSidebarBody(
                     onMoveSectionUp = if (canMoveUp) ({ moveSection("navigation", -1) }) else null,
                     onMoveSectionDown = if (canMoveDown) ({ moveSection("navigation", 1) }) else null
                 ) {
-                    val navHomeHidden = "nav_home" in hiddenItems
-                    if (isEditMode || !navHomeHidden) {
-                        DrawerItem(
-                            icon = Icons.Rounded.Home,
-                            label = "Dashboard Home",
-                            isEditMode = isEditMode,
-                            isHiddenItem = navHomeHidden,
-                            onToggleVisibility = { toggleItemHidden("nav_home") }
-                        ) {
-                            manager.replaceCurrentTabWith(HomeTab(), keepCurrentTabAsParent = true)
-                            onNavigate()
+                    val activeTab = mainActivityState.tabs.getOrNull(mainActivityState.selectedTabIndex)
+                    val activeFolder = (activeTab as? FilesTab)?.activeFolder
+                    val navItems = buildList<String> {
+                        if (isEditMode || "nav_home" !in hiddenItems) add("nav_home")
+                        if (preferencesManager.showRecentInSidebar && (isEditMode || "nav_recent_files" !in hiddenItems)) {
+                            add("nav_recent_files")
                         }
+                        if (isEditMode || "nav_all_files" !in hiddenItems) add("nav_all_files")
+                        if (isEditMode || "nav_root" !in hiddenItems) add("nav_root")
+                        if (isEditMode || "nav_recycle_bin" !in hiddenItems) add("nav_recycle_bin")
                     }
-
-                    if (preferencesManager.showRecentInSidebar) {
-                        val navRecentHidden = "nav_recent_files" in hiddenItems
-                        if (isEditMode || !navRecentHidden) {
-                            DrawerItem(
+                    val totalNav = navItems.size
+                    navItems.forEachIndexed { navIndex, navId ->
+                        val shape = segmentedCardShape(navIndex, totalNav)
+                        val isHidden = navId in hiddenItems
+                        when (navId) {
+                            "nav_home" -> DrawerItem(
+                                icon = Icons.Rounded.Home,
+                                label = "Dashboard Home",
+                                isActive = activeTab is HomeTab,
+                                isEditMode = isEditMode,
+                                isHiddenItem = isHidden,
+                                cardShape = shape,
+                                onToggleVisibility = { toggleItemHidden(navId) }
+                            ) {
+                                manager.replaceCurrentTabWith(HomeTab(), keepCurrentTabAsParent = true)
+                                onNavigate()
+                            }
+                            "nav_recent_files" -> DrawerItem(
                                 icon = Icons.Rounded.History,
                                 label = stringResource(R.string.recent_files),
+                                isActive = (activeFolder as? VirtualFileHolder)?.type == VirtualFileHolder.RECENT,
                                 isEditMode = isEditMode,
-                                isHiddenItem = navRecentHidden,
-                                onToggleVisibility = { toggleItemHidden("nav_recent_files") }
+                                isHiddenItem = isHidden,
+                                cardShape = shape,
+                                onToggleVisibility = { toggleItemHidden(navId) }
                             ) {
                                 manager.replaceCurrentTabWith(
                                     FilesTab(VirtualFileHolder(VirtualFileHolder.RECENT)),
@@ -703,57 +750,53 @@ private fun NFileSidebarBody(
                                 )
                                 onNavigate()
                             }
-                        }
-                    }
-
-                    val navAllFilesHidden = "nav_all_files" in hiddenItems
-                    if (isEditMode || !navAllFilesHidden) {
-                        DrawerItem(
-                            icon = Icons.Rounded.FolderCopy,
-                            label = "All Files",
-                            isEditMode = isEditMode,
-                            isHiddenItem = navAllFilesHidden,
-                            onToggleVisibility = { toggleItemHidden("nav_all_files") }
-                        ) {
-                            manager.replaceCurrentTabWith(
-                                FilesTab(VirtualFileHolder(VirtualFileHolder.ALL_FILES)),
-                                keepCurrentTabAsParent = true
-                            )
-                            onNavigate()
-                        }
-                    }
-
-                    val navRootHidden = "nav_root" in hiddenItems
-                    if (isEditMode || !navRootHidden) {
-                        DrawerItem(
-                            icon = Icons.Rounded.Dns,
-                            label = "System Root",
-                            isEditMode = isEditMode,
-                            isHiddenItem = navRootHidden,
-                            onToggleVisibility = { toggleItemHidden("nav_root") }
-                        ) {
-                            manager.replaceCurrentTabWith(
-                                FilesTab(LocalFileHolder(File("/"))),
-                                keepCurrentTabAsParent = true
-                            )
-                            onNavigate()
-                        }
-                    }
-
-                    val navBinHidden = "nav_recycle_bin" in hiddenItems
-                    if (isEditMode || !navBinHidden) {
-                        DrawerItem(
-                            icon = Icons.Rounded.DeleteSweep,
-                            label = "Recycle Bin",
-                            isEditMode = isEditMode,
-                            isHiddenItem = navBinHidden,
-                            onToggleVisibility = { toggleItemHidden("nav_recycle_bin") }
-                        ) {
-                            manager.replaceCurrentTabWith(
-                                FilesTab(globalClass.recycleBinDir),
-                                keepCurrentTabAsParent = true
-                            )
-                            onNavigate()
+                            "nav_all_files" -> DrawerItem(
+                                icon = Icons.Rounded.FolderCopy,
+                                label = "All Files",
+                                isActive = (activeFolder as? VirtualFileHolder)?.type == VirtualFileHolder.ALL_FILES,
+                                isEditMode = isEditMode,
+                                isHiddenItem = isHidden,
+                                cardShape = shape,
+                                onToggleVisibility = { toggleItemHidden(navId) }
+                            ) {
+                                manager.replaceCurrentTabWith(
+                                    FilesTab(VirtualFileHolder(VirtualFileHolder.ALL_FILES)),
+                                    keepCurrentTabAsParent = true
+                                )
+                                onNavigate()
+                            }
+                            "nav_root" -> DrawerItem(
+                                icon = Icons.Rounded.Dns,
+                                label = "System Root",
+                                isActive = activeFolder is LocalFileHolder && activeFolder.uniquePath == "/",
+                                isEditMode = isEditMode,
+                                isHiddenItem = isHidden,
+                                cardShape = shape,
+                                onToggleVisibility = { toggleItemHidden(navId) }
+                            ) {
+                                manager.replaceCurrentTabWith(
+                                    FilesTab(LocalFileHolder(File("/"))),
+                                    keepCurrentTabAsParent = true
+                                )
+                                onNavigate()
+                            }
+                            "nav_recycle_bin" -> DrawerItem(
+                                icon = Icons.Rounded.DeleteSweep,
+                                label = "Recycle Bin",
+                                isActive = activeFolder is LocalFileHolder &&
+                                    (activeFolder.uniquePath == globalClass.recycleBinDir.uniquePath ||
+                                        activeFolder.hasParent(globalClass.recycleBinDir)),
+                                isEditMode = isEditMode,
+                                isHiddenItem = isHidden,
+                                cardShape = shape,
+                                onToggleVisibility = { toggleItemHidden(navId) }
+                            ) {
+                                manager.replaceCurrentTabWith(
+                                    FilesTab(globalClass.recycleBinDir),
+                                    keepCurrentTabAsParent = true
+                                )
+                                onNavigate()
+                            }
                         }
                     }
                 }
@@ -792,25 +835,25 @@ private fun NFileSidebarBody(
                             }
                         } else null
                     ) {
-                        for (device in storageList) {
+                        val visibleDevices = storageList.filter { isEditMode || "storage_${it.title}" !in hiddenItems }
+                        visibleDevices.forEachIndexed { deviceIndex, device ->
                             val itemId = "storage_${device.title}"
                             val isHidden = itemId in hiddenItems
-                            if (isEditMode || !isHidden) {
-                                val shouldShowLabel = device.type != INTERNAL_STORAGE && visibleExternalCount > 1
-                                StorageDrawerItem(
-                                    device = device,
-                                    isEditMode = isEditMode,
-                                    isHiddenItem = isHidden,
-                                    isCompact = preferencesManager.drawerCompactStorageView,
-                                    showLabel = shouldShowLabel,
-                                    onEject = device.usbVolumeId?.let { volId ->
-                                        { manager.ejectUsbStorageDevice(volId) }
-                                    },
-                                    onToggleVisibility = { toggleItemHidden(itemId) }
-                                ) {
-                                    manager.openStorageDevice(context, device) {
-                                        onNavigate()
-                                    }
+                            val shouldShowLabel = device.type != INTERNAL_STORAGE && visibleExternalCount > 1
+                            StorageDrawerItem(
+                                device = device,
+                                isEditMode = isEditMode,
+                                isHiddenItem = isHidden,
+                                isCompact = preferencesManager.drawerCompactStorageView,
+                                showLabel = shouldShowLabel,
+                                cardShape = segmentedCardShape(deviceIndex, visibleDevices.size),
+                                onEject = device.usbVolumeId?.let { volId ->
+                                    { manager.ejectUsbStorageDevice(volId) }
+                                },
+                                onToggleVisibility = { toggleItemHidden(itemId) }
+                            ) {
+                                manager.openStorageDevice(context, device) {
+                                    onNavigate()
                                 }
                             }
                         }
@@ -842,76 +885,76 @@ private fun NFileSidebarBody(
                     onMoveSectionUp = if (canMoveUp) ({ moveSection("tools", -1) }) else null,
                     onMoveSectionDown = if (canMoveDown) ({ moveSection("tools", 1) }) else null
                 ) {
-                    val vaultHidden = "tool_vault" in hiddenItems
-                    if (isEditMode || !vaultHidden) {
-                        DrawerItem(
-                            icon = Icons.Rounded.VpnKey,
-                            label = "Private Wallet",
-                            isEditMode = isEditMode,
-                            isHiddenItem = vaultHidden,
-                            onToggleVisibility = { toggleItemHidden("tool_vault") }
-                        ) {
-                            manager.openToolInNewTab(VaultTab())
-                            onNavigate()
-                        }
+                    val toolItems = buildList<String> {
+                        if (isEditMode || "tool_vault" !in hiddenItems) add("tool_vault")
+                        if (isEditMode || "tool_ftp" !in hiddenItems) add("tool_ftp")
+                        if (isEditMode || "tool_web_share" !in hiddenItems) add("tool_web_share")
+                        if (isEditMode || "tool_storage_analysis" !in hiddenItems) add("tool_storage_analysis")
+                        if (isEditMode || "tool_duplicate_finder" !in hiddenItems) add("tool_duplicate_finder")
                     }
-
-                    val ftpHidden = "tool_ftp" in hiddenItems
-                    if (isEditMode || !ftpHidden) {
-                        DrawerItem(
-                            icon = Icons.Rounded.SettingsEthernet,
-                            label = "FTP Server",
-                            isEditMode = isEditMode,
-                            isHiddenItem = ftpHidden,
-                            onToggleVisibility = { toggleItemHidden("tool_ftp") }
-                        ) {
-                            manager.openToolInNewTab(FtpServerTab())
-                            onNavigate()
-                        }
-                    }
-
-                    val webShareHidden = "tool_web_share" in hiddenItems
-                    if (isEditMode || !webShareHidden) {
-                        DrawerItem(
-                            icon = Icons.Rounded.Share,
-                            label = "Web Sharing",
-                            isEditMode = isEditMode,
-                            isHiddenItem = webShareHidden,
-                            onToggleVisibility = { toggleItemHidden("tool_web_share") }
-                        ) {
-                            val currentDir = ((manager.getActiveTab() as? FilesTab)?.activeFolder as? LocalFileHolder)?.file?.let {
-                                if (it.isDirectory) it.absolutePath else it.parentFile?.absolutePath
+                    val totalTools = toolItems.size
+                    toolItems.forEachIndexed { toolIndex, toolId ->
+                        val shape = segmentedCardShape(toolIndex, totalTools)
+                        val isHidden = toolId in hiddenItems
+                        when (toolId) {
+                            "tool_vault" -> DrawerItem(
+                                icon = Icons.Rounded.VpnKey,
+                                label = "Private Wallet",
+                                isEditMode = isEditMode,
+                                isHiddenItem = isHidden,
+                                cardShape = shape,
+                                onToggleVisibility = { toggleItemHidden(toolId) }
+                            ) {
+                                manager.openToolInNewTab(VaultTab())
+                                onNavigate()
                             }
-                            manager.openToolInNewTab(WebSharingTab(initialDirectoryPath = currentDir))
-                            onNavigate()
-                        }
-                    }
-
-                    val storageAnalysisHidden = "tool_storage_analysis" in hiddenItems
-                    if (isEditMode || !storageAnalysisHidden) {
-                        DrawerItem(
-                            icon = Icons.Rounded.PieChart,
-                            label = stringResource(R.string.storage_analysis),
-                            isEditMode = isEditMode,
-                            isHiddenItem = storageAnalysisHidden,
-                            onToggleVisibility = { toggleItemHidden("tool_storage_analysis") }
-                        ) {
-                            manager.openToolInNewTab(StorageAnalysisTab())
-                            onNavigate()
-                        }
-                    }
-
-                    val duplicateFinderHidden = "tool_duplicate_finder" in hiddenItems
-                    if (isEditMode || !duplicateFinderHidden) {
-                        DrawerItem(
-                            icon = Icons.Rounded.Difference,
-                            label = stringResource(R.string.duplicate_finder),
-                            isEditMode = isEditMode,
-                            isHiddenItem = duplicateFinderHidden,
-                            onToggleVisibility = { toggleItemHidden("tool_duplicate_finder") }
-                        ) {
-                            manager.openToolInNewTab(DuplicateFinderTab())
-                            onNavigate()
+                            "tool_ftp" -> DrawerItem(
+                                icon = Icons.Rounded.SettingsEthernet,
+                                label = "FTP Server",
+                                isEditMode = isEditMode,
+                                isHiddenItem = isHidden,
+                                cardShape = shape,
+                                onToggleVisibility = { toggleItemHidden(toolId) }
+                            ) {
+                                manager.openToolInNewTab(FtpServerTab())
+                                onNavigate()
+                            }
+                            "tool_web_share" -> DrawerItem(
+                                icon = Icons.Rounded.Share,
+                                label = "Web Sharing",
+                                isEditMode = isEditMode,
+                                isHiddenItem = isHidden,
+                                cardShape = shape,
+                                onToggleVisibility = { toggleItemHidden(toolId) }
+                            ) {
+                                val currentDir = ((manager.getActiveTab() as? FilesTab)?.activeFolder as? LocalFileHolder)?.file?.let {
+                                    if (it.isDirectory) it.absolutePath else it.parentFile?.absolutePath
+                                }
+                                manager.openToolInNewTab(WebSharingTab(initialDirectoryPath = currentDir))
+                                onNavigate()
+                            }
+                            "tool_storage_analysis" -> DrawerItem(
+                                icon = Icons.Rounded.PieChart,
+                                label = stringResource(R.string.storage_analysis),
+                                isEditMode = isEditMode,
+                                isHiddenItem = isHidden,
+                                cardShape = shape,
+                                onToggleVisibility = { toggleItemHidden(toolId) }
+                            ) {
+                                manager.openToolInNewTab(StorageAnalysisTab())
+                                onNavigate()
+                            }
+                            "tool_duplicate_finder" -> DrawerItem(
+                                icon = Icons.Rounded.Difference,
+                                label = stringResource(R.string.duplicate_finder),
+                                isEditMode = isEditMode,
+                                isHiddenItem = isHidden,
+                                cardShape = shape,
+                                onToggleVisibility = { toggleItemHidden(toolId) }
+                            ) {
+                                manager.openToolInNewTab(DuplicateFinderTab())
+                                onNavigate()
+                            }
                         }
                     }
                 }
@@ -928,102 +971,110 @@ private fun NFileSidebarBody(
                     onMoveSectionUp = if (canMoveUp) ({ moveSection("remote", -1) }) else null,
                     onMoveSectionDown = if (canMoveDown) ({ moveSection("remote", 1) }) else null
                 ) {
-                    for (conn in remoteConnections) {
+                    val remoteAddHidden = "remote_add" in hiddenItems
+                    val showRemoteAdd = isEditMode || !remoteAddHidden
+                    val visibleRemotes = remoteConnections.filter { isEditMode || "remote_${it.id}" !in hiddenItems }
+                    val totalRemoteRows = visibleRemotes.size + if (showRemoteAdd) 1 else 0
+                    visibleRemotes.forEachIndexed { remoteIndex, conn ->
                         val itemId = "remote_${conn.id}"
                         val isHidden = itemId in hiddenItems
-                        if (isEditMode || !isHidden) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 2.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .alpha(if (isHidden) 0.45f else 1f)
-                                    .clickable {
-                                        if (isEditMode) {
-                                            toggleItemHidden(itemId)
-                                        } else {
-                                            manager.replaceCurrentTabWith(
-                                                FilesTab(RemoteFileHolder.rootHolder(conn)),
-                                                keepCurrentTabAsParent = true
-                                            )
-                                            onNavigate()
-                                        }
-                                    }
-                                    .padding(vertical = 10.dp, horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = when (conn.type) {
-                                        "FTP" -> Icons.Rounded.SettingsEthernet
-                                        "SFTP" -> Icons.Rounded.Dns
-                                        "WebDav" -> Icons.Rounded.Cloud
-                                        else -> Icons.Rounded.NetworkWifi
-                                    },
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
+                        val interactionSource = remember { MutableInteractionSource() }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .drawerCardSurface(
+                                    shape = segmentedCardShape(remoteIndex, totalRemoteRows),
+                                    interactionSource = interactionSource
                                 )
-                                Spacer(modifier = Modifier.width(16.dp))
-                                Text(
-                                    text = conn.name,
-                                    modifier = Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
-                                if (isEditMode) {
-                                    IconButton(
-                                        onClick = { toggleItemHidden(itemId) },
-                                        modifier = Modifier.size(24.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                            contentDescription = if (isHidden) "Show item" else "Hide item",
-                                            tint = if (isHidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
+                                .alpha(if (isHidden) 0.45f else 1f)
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = LocalIndication.current
+                                ) {
+                                    if (isEditMode) {
+                                        toggleItemHidden(itemId)
+                                    } else {
+                                        manager.replaceCurrentTabWith(
+                                            FilesTab(RemoteFileHolder.rootHolder(conn)),
+                                            keepCurrentTabAsParent = true
                                         )
-                                    }
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                }
-                                IconButton(
-                                    onClick = {
-                                        manager.openToolInNewTab(NetworkConnectionWizardTab(editingConnection = conn))
                                         onNavigate()
-                                    },
-                                    modifier = Modifier.size(26.dp)
+                                    }
+                                }
+                                .padding(vertical = 10.dp, horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = when (conn.type) {
+                                    "FTP" -> Icons.Rounded.SettingsEthernet
+                                    "SFTP" -> Icons.Rounded.Dns
+                                    "WebDav" -> Icons.Rounded.Cloud
+                                    else -> Icons.Rounded.NetworkWifi
+                                },
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Text(
+                                text = conn.name,
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            if (isEditMode) {
+                                IconButton(
+                                    onClick = { toggleItemHidden(itemId) },
+                                    modifier = Modifier.size(24.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Edit,
-                                        contentDescription = "Edit Connection",
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        imageVector = if (isHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                        contentDescription = if (isHidden) "Show item" else "Hide item",
+                                        tint = if (isHidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(4.dp))
-                                IconButton(
-                                    onClick = {
-                                        NetworkConnectionsService.deleteConnection(context, conn.id)
-                                        remoteConnections = NetworkConnectionsService.getConnections(context)
-                                    },
-                                    modifier = Modifier.size(26.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Delete,
-                                        contentDescription = "Delete Connection",
-                                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                }
+                            }
+                            IconButton(
+                                onClick = {
+                                    manager.openToolInNewTab(NetworkConnectionWizardTab(editingConnection = conn))
+                                    onNavigate()
+                                },
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = "Edit Connection",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(4.dp))
+                            IconButton(
+                                onClick = {
+                                    NetworkConnectionsService.deleteConnection(context, conn.id)
+                                    remoteConnections = NetworkConnectionsService.getConnections(context)
+                                },
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Delete,
+                                    contentDescription = "Delete Connection",
+                                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                                    modifier = Modifier.size(19.dp)
+                                )
                             }
                         }
                     }
 
-                    val remoteAddHidden = "remote_add" in hiddenItems
-                    if (isEditMode || !remoteAddHidden) {
+                    if (showRemoteAdd) {
                         DrawerItem(
                             icon = Icons.Rounded.AddLink,
                             label = "Add Remote Connection",
                             tint = MaterialTheme.colorScheme.secondary,
                             isEditMode = isEditMode,
                             isHiddenItem = remoteAddHidden,
+                            cardShape = segmentedCardShape(visibleRemotes.size, totalRemoteRows),
                             onToggleVisibility = { toggleItemHidden("remote_add") }
                         ) {
                             manager.openToolInNewTab(NetworkConnectionWizardTab())
@@ -1079,37 +1130,51 @@ private fun NFileSidebarBody(
                         }
                     }
 
-                    // Settings / Preferences button
-                    if (isAnySectionEditing || !isSettingsHidden) {
-                        DrawerItem(
-                            icon = Icons.Rounded.Settings,
-                            label = stringResource(R.string.preferences),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            isEditMode = isAnySectionEditing,
-                            isHiddenItem = isSettingsHidden,
-                            onToggleVisibility = {
-                                preferencesManager.setDrawerItemHidden("drawer_settings", !isSettingsHidden)
-                            }
+                    val showSettings = isAnySectionEditing || !isSettingsHidden
+                    val showAbout = isAnySectionEditing || !isAboutHidden
+                    val footerCount = (if (showSettings) 1 else 0) + (if (showAbout) 1 else 0)
+                    if (footerCount > 0) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                         ) {
-                            context.startActivity(Intent(context, PreferencesActivity::class.java))
-                            onNavigate()
-                        }
-                    }
+                            var footerIndex = 0
+                            if (showSettings) {
+                                DrawerItem(
+                                    icon = Icons.Rounded.Settings,
+                                    label = stringResource(R.string.preferences),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    isEditMode = isAnySectionEditing,
+                                    isHiddenItem = isSettingsHidden,
+                                    cardShape = segmentedCardShape(footerIndex++, footerCount),
+                                    onToggleVisibility = {
+                                        preferencesManager.setDrawerItemHidden("drawer_settings", !isSettingsHidden)
+                                    }
+                                ) {
+                                    context.startActivity(Intent(context, PreferencesActivity::class.java))
+                                    onNavigate()
+                                }
+                            }
 
-                    // About button
-                    if (isAnySectionEditing || !isAboutHidden) {
-                        DrawerItem(
-                            icon = Icons.Rounded.Info,
-                            label = "About App",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            isEditMode = isAnySectionEditing,
-                            isHiddenItem = isAboutHidden,
-                            onToggleVisibility = {
-                                preferencesManager.setDrawerItemHidden("drawer_about", !isAboutHidden)
+                            if (showAbout) {
+                                DrawerItem(
+                                    icon = Icons.Rounded.Info,
+                                    label = "About App",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    isEditMode = isAnySectionEditing,
+                                    isHiddenItem = isAboutHidden,
+                                    cardShape = segmentedCardShape(footerIndex, footerCount),
+                                    onToggleVisibility = {
+                                        preferencesManager.setDrawerItemHidden("drawer_about", !isAboutHidden)
+                                    }
+                                ) {
+                                    manager.toggleAppInfoDialog(true)
+                                    onNavigate()
+                                }
                             }
-                        ) {
-                            manager.toggleAppInfoDialog(true)
-                            onNavigate()
                         }
                     }
 
@@ -1151,6 +1216,7 @@ private fun NFileSidebarBody(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CollapsibleDrawerSection(
     sectionId: String,
@@ -1165,10 +1231,11 @@ private fun CollapsibleDrawerSection(
     content: @Composable () -> Unit
 ) {
     val prefs = globalClass.preferencesManager
+    val motionScheme = MaterialTheme.motionScheme
     val isCollapsed = sectionId in prefs.drawerCollapsedSections
     val arrowRotation by animateFloatAsState(
         targetValue = if (isCollapsed) -90f else 0f,
-        animationSpec = tween(200),
+        animationSpec = motionScheme.fastSpatialSpec(),
         label = "arrowRotation_$sectionId"
     )
 
@@ -1299,13 +1366,32 @@ private fun CollapsibleDrawerSection(
 
     AnimatedVisibility(
         visible = !isCollapsed || isEditMode,
-        enter = expandVertically(),
-        exit = shrinkVertically()
+        enter = expandVertically(motionScheme.fastSpatialSpec()) + fadeIn(motionScheme.fastEffectsSpec()),
+        exit = shrinkVertically(motionScheme.fastSpatialSpec()) + fadeOut(motionScheme.fastEffectsSpec())
     ) {
-        Column { content() }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
+        ) { content() }
     }
 }
 
+@Composable
+private fun Modifier.drawerCardSurface(
+    shape: RoundedCornerShape,
+    interactionSource: InteractionSource,
+    backgroundColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+): Modifier = this
+    .pressMorphClip(
+        interactionSource = interactionSource,
+        shape = shape,
+        pressedRadius = 12.dp,
+    )
+    .background(backgroundColor)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DrawerTabItem(
     tabKey: Int,
@@ -1316,6 +1402,7 @@ private fun DrawerTabItem(
     index: Int,
     totalTabs: Int,
     isReorderMode: Boolean,
+    cardShape: RoundedCornerShape = segmentedCardShape(0, 1),
     onSelect: () -> Unit,
     onClose: () -> Unit,
     onMoveUp: () -> Unit,
@@ -1329,24 +1416,44 @@ private fun DrawerTabItem(
     val currentOnMoveDown by rememberUpdatedState(onMoveDown)
     val density = LocalDensity.current
     val itemHeightPx = with(density) { 44.dp.toPx() }
+    val motionScheme = MaterialTheme.motionScheme
+    val activePillColor by animateColorAsState(
+        targetValue = when {
+            isDragging -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+            isActive -> MaterialTheme.colorScheme.secondaryContainer
+            else -> Color.Transparent
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "drawerTabBg_$tabKey"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = when {
+            isActive || isCopyHereDestination -> MaterialTheme.colorScheme.onSecondaryContainer
+            else -> MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "drawerTabContent_$tabKey"
+    )
+    val interactionSource = remember { MutableInteractionSource() }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
             .graphicsLayer {
                 translationY = dragOffsetY
                 shadowElevation = if (isDragging) 8f else 0f
             }
             .zIndex(if (isDragging) 10f else 1f)
-            .clip(RoundedCornerShape(8.dp))
-            .background(
-                if (isDragging) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
-                else if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                else Color.Transparent
+            .drawerCardSurface(
+                shape = cardShape,
+                interactionSource = interactionSource,
             )
-            .clickable { onSelect() }
-            .padding(vertical = 4.dp, horizontal = 12.dp),
+            .background(color = activePillColor, shape = MaterialTheme.shapes.extraLarge)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current
+            ) { onSelect() }
+            .padding(vertical = 4.dp, horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -1356,7 +1463,7 @@ private fun DrawerTabItem(
                 else -> Icons.Rounded.Tab
             },
             contentDescription = null,
-            tint = if (isActive || isCopyHereDestination) MaterialTheme.colorScheme.primary
+            tint = if (isActive || isCopyHereDestination) contentColor
                    else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(20.dp)
         )
@@ -1364,8 +1471,7 @@ private fun DrawerTabItem(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (isActive) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface,
+            color = contentColor,
             fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1418,7 +1524,7 @@ private fun DrawerTabItem(
         if (!isPinned) {
             IconButton(
                 onClick = onClose,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
@@ -1444,16 +1550,18 @@ private fun DrawerSectionHeader(title: String) {
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DrawerItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
+    isActive: Boolean = false,
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
     fontWeight: FontWeight? = null,
     isEditMode: Boolean = false,
     isHiddenItem: Boolean = false,
+    cardShape: RoundedCornerShape = segmentedCardShape(0, 1),
     dragOffsetY: Float = 0f,
     isDragging: Boolean = false,
     onToggleVisibility: (() -> Unit)? = null,
@@ -1465,22 +1573,45 @@ private fun DrawerItem(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
+    val motionScheme = MaterialTheme.motionScheme
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            isDragging -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            isActive -> MaterialTheme.colorScheme.secondaryContainer
+            else -> Color.Transparent
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "drawerItemContainer"
+    )
+    val resolvedIconTint by animateColorAsState(
+        targetValue = if (isActive) MaterialTheme.colorScheme.onSecondaryContainer else tint,
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "drawerItemIconTint"
+    )
+    val resolvedTextColor by animateColorAsState(
+        targetValue = if (isActive) MaterialTheme.colorScheme.onSecondaryContainer else textColor,
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "drawerItemTextColor"
+    )
+    val interactionSource = remember { MutableInteractionSource() }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
             .graphicsLayer {
                 translationY = dragOffsetY
                 shadowElevation = if (isDragging) 8f else 0f
             }
             .zIndex(if (isDragging) 10f else 0f)
-            .clip(RoundedCornerShape(8.dp))
-            .background(
-                if (isDragging) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                else Color.Transparent
+            .drawerCardSurface(
+                shape = cardShape,
+                interactionSource = interactionSource
             )
+            .background(color = containerColor, shape = MaterialTheme.shapes.extraLarge)
             .alpha(if (isHiddenItem) 0.45f else 1f)
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
                 onClick = {
                     if (isEditMode && onToggleVisibility != null) {
                         onToggleVisibility()
@@ -1490,21 +1621,21 @@ private fun DrawerItem(
                 },
                 onLongClick = onLongClick
             )
-            .padding(vertical = 12.dp, horizontal = 12.dp),
+            .padding(vertical = 12.dp, horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = tint,
+            tint = resolvedIconTint,
             modifier = Modifier.size(24.dp)
         )
         Spacer(modifier = Modifier.width(16.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
-            color = textColor,
-            fontWeight = fontWeight,
+            color = resolvedTextColor,
+            fontWeight = fontWeight ?: if (isActive) FontWeight.SemiBold else null,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -1512,7 +1643,7 @@ private fun DrawerItem(
         if (onOpenInNewTab != null) {
             IconButton(
                 onClick = onOpenInNewTab,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
@@ -1598,6 +1729,7 @@ private fun DrawerItem(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StorageDrawerItem(
     device: StorageDevice,
@@ -1605,22 +1737,31 @@ private fun StorageDrawerItem(
     isHiddenItem: Boolean = false,
     isCompact: Boolean = false,
     showLabel: Boolean = false,
+    cardShape: RoundedCornerShape = segmentedCardShape(0, 1),
     onEject: (() -> Unit)? = null,
     onToggleVisibility: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
-    val progress = if (device.totalSize > 0) {
-        (device.usedSize.toFloat() / device.totalSize).coerceIn(0f, 1f)
-    } else 0f
+    val displayState = resolveStorageDisplayState(
+        type = device.type,
+        totalSize = device.totalSize,
+        usedSize = device.usedSize,
+    )
+    val motionScheme = MaterialTheme.motionScheme
     val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = tween(durationMillis = 450, easing = FastOutSlowInEasing),
+        targetValue = displayState.progress,
+        animationSpec = motionScheme.defaultEffectsSpec(),
         label = "storageProgress"
     )
-    val freeSize = (device.totalSize - device.usedSize).coerceAtLeast(0L)
+    val freeSize = displayState.freeBytes
+    val freeLabel = if (displayState.showReadOnlyLabel) {
+        stringResource(R.string.read_only)
+    } else {
+        "${freeSize.toFormattedSize()} free"
+    }
     val barAccentColor = when {
         device.type == ROOT -> MaterialTheme.colorScheme.outline
-        progress > 0.85f -> MaterialTheme.colorScheme.error
+        displayState.isWarning -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.primary
     }
 
@@ -1632,21 +1773,28 @@ private fun StorageDrawerItem(
         else -> Icons.Rounded.SdStorage
     }
 
+    val interactionSource = remember { MutableInteractionSource() }
+
     if (isCompact) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = if (showLabel) 3.dp else 2.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .drawerCardSurface(
+                    shape = cardShape,
+                    interactionSource = interactionSource
+                )
                 .alpha(if (isHiddenItem) 0.45f else 1f)
-                .clickable {
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current
+                ) {
                     if (isEditMode && onToggleVisibility != null) {
                         onToggleVisibility()
                     } else {
                         onClick()
                     }
                 }
-                .padding(vertical = if (showLabel) 4.dp else 4.dp, horizontal = 10.dp),
+                .padding(vertical = if (showLabel) 6.dp else 6.dp, horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -1676,12 +1824,12 @@ private fun StorageDrawerItem(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(if (showLabel) 19.dp else 21.dp)
-                        .clip(RoundedCornerShape(if (showLabel) 9.dp else 10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .clip(MaterialTheme.shapes.extraLarge)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                         .border(
                             width = 1.dp,
                             color = barAccentColor.copy(alpha = 0.6f),
-                            shape = RoundedCornerShape(if (showLabel) 9.dp else 10.dp)
+                            shape = MaterialTheme.shapes.extraLarge
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1699,7 +1847,7 @@ private fun StorageDrawerItem(
                             usedStr.substringBeforeLast(' ')
                         } else usedStr
                         Text(
-                            text = "$usedCompact / $totalStr • ${freeSize.toFormattedSize()} free",
+                            text = "$usedCompact / $totalStr • $freeLabel",
                             style = MaterialTheme.typography.labelSmall,
                             fontSize = if (showLabel) 10.sp else 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -1754,17 +1902,22 @@ private fun StorageDrawerItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 2.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .drawerCardSurface(
+                    shape = cardShape,
+                    interactionSource = interactionSource
+                )
                 .alpha(if (isHiddenItem) 0.45f else 1f)
-                .clickable {
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current
+                ) {
                     if (isEditMode && onToggleVisibility != null) {
                         onToggleVisibility()
                     } else {
                         onClick()
                     }
                 }
-                .padding(vertical = 10.dp, horizontal = 12.dp),
+                .padding(vertical = 10.dp, horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -1783,18 +1936,21 @@ private fun StorageDrawerItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 if (device.totalSize > 0) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     LinearProgressIndicator(
                         progress = { animatedProgress },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(5.dp),
+                            .height(8.dp),
                         strokeCap = StrokeCap.Round,
+                        gapSize = 2.dp,
+                        drawStopIndicator = {},
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         color = barAccentColor
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "${device.usedSize.toFormattedSize()} used • ${freeSize.toFormattedSize()} free",
+                        text = "${device.usedSize.toFormattedSize()} used • $freeLabel",
                         style = MaterialTheme.typography.bodySmall,
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1805,7 +1961,7 @@ private fun StorageDrawerItem(
                 Spacer(modifier = Modifier.width(4.dp))
                 IconButton(
                     onClick = onEject,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Eject,

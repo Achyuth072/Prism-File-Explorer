@@ -22,7 +22,7 @@ import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -153,7 +153,7 @@ class LatexViewerInstance(
 
 private enum class LatexViewState { COMPILING, PDF, ERROR, SOURCE }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LatexViewerScreen(
     instance: LatexViewerInstance,
@@ -755,7 +755,7 @@ private fun LatexViewerScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(48.dp))
+                            ContainedLoadingIndicator(modifier = Modifier.size(48.dp))
                             Spacer(Modifier.height(16.dp))
                             Text(
                                 statusMessage,
@@ -849,7 +849,7 @@ private fun LatexViewerScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(48.dp))
+                            ContainedLoadingIndicator(modifier = Modifier.size(48.dp))
                             Spacer(Modifier.height(16.dp))
                             Text("Opening PDF…", style = MaterialTheme.typography.bodyLarge)
                         }

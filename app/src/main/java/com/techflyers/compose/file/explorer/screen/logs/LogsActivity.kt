@@ -10,7 +10,7 @@ import com.techflyers.compose.file.explorer.theme.FileExplorerTheme
 class LogsActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableTransparentEdgeToEdge()
         checkPermissions()
     }
 

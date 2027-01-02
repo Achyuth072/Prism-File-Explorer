@@ -1,12 +1,13 @@
 package com.techflyers.compose.file.explorer.screen.main.ui
 
+import com.techflyers.compose.file.explorer.common.ui.PrismHaptics
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -18,22 +19,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ClearAll
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MoveToInbox
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Tab
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,8 +65,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
@@ -72,6 +79,8 @@ import com.techflyers.compose.file.explorer.common.fromJson
 import com.techflyers.compose.file.explorer.common.isNot
 import com.techflyers.compose.file.explorer.common.showMsg
 import com.techflyers.compose.file.explorer.common.toJson
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
 import com.techflyers.compose.file.explorer.common.ui.Space
 import com.techflyers.compose.file.explorer.screen.main.model.ClosedTabEntry
 import com.techflyers.compose.file.explorer.screen.main.startup.StartupTab
@@ -86,6 +95,7 @@ import com.techflyers.compose.file.explorer.screen.main.tab.home.HomeTab
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TabLayout(
     tabLayoutState: LazyListState,
@@ -101,10 +111,17 @@ fun TabLayout(
     val draggedTabBackgroundColor = MaterialTheme.colorScheme.primary
     val draggedTabTextColor = MaterialTheme.colorScheme.surfaceContainerLowest
     val hideToolbar = globalClass.preferencesManager.hideToolbar
+    val motionScheme = MaterialTheme.motionScheme
     val tabShape = if (isAtBottom) {
-        RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)
+        MaterialTheme.shapes.medium.copy(
+            topStart = CornerSize(0.dp),
+            topEnd = CornerSize(0.dp)
+        )
     } else {
-        RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+        MaterialTheme.shapes.medium.copy(
+            bottomStart = CornerSize(0.dp),
+            bottomEnd = CornerSize(0.dp)
+        )
     }
 
     val mainActivityManager = globalClass.mainActivityManager
@@ -155,19 +172,19 @@ fun TabLayout(
     Row(
         Modifier
             .fillMaxWidth()
-            .height(if (hideToolbar) 50.dp else 42.dp)
+            .height(if (hideToolbar) 50.dp else 48.dp)
             .background(color = MaterialTheme.colorScheme.surfaceContainer),
         verticalAlignment = if (isAtBottom) Alignment.Top else Alignment.Bottom
     ) {
         if (plusOnLeft) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(MaterialTheme.shapes.medium)
                     .combinedClickable(
                         onClick = onAddNewTab,
                         onLongClick = {
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            haptic.performHapticFeedback(PrismHaptics.heavy)
                             showResetTabsConfirmDialog = true
                         }
                     ),
@@ -180,7 +197,7 @@ fun TabLayout(
         LazyRow(
             modifier = Modifier
                 .weight(1f)
-                .heightIn(max = 42.dp),
+                .heightIn(max = 48.dp),
             state = tabLayoutState,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                 start = if (plusOnLeft) 0.dp else (if (hideToolbar) 8.dp else 0.dp),
@@ -208,32 +225,17 @@ fun TabLayout(
                             }
                         }
 
-                        val backgroundColorAnim = animateColorAsState(
-                            targetValue =
-                                if (isDragged || isDragHovered) {
-                                    draggedTabBackgroundColor
-                                } else if (isCopyHereDestination) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isSelected) 0.9f else 0.55f)
-                                } else if (isSelected) {
-                                    selectedTabBackgroundColor
-                                } else {
-                                    unselectedTabBackgroundColor
-                                }
-                        )
-
-                        val textColorAnim = animateColorAsState(
-                            targetValue =
-                                if (isDragged || isDragHovered) {
-                                    draggedTabTextColor
-                                } else if (isCopyHereDestination) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    Color.Unspecified
-                                }
-                        )
-
-                        val alphaAnim = animateFloatAsState(
-                            targetValue = if ((isSelected || isCopyHereDestination || isDragHovered) && draggedItem == -1) 1f else 0.5f
+                        val tabVisual = rememberTabVisualState(
+                            isSelected = isSelected,
+                            isDragged = isDragged,
+                            isDragHovered = isDragHovered,
+                            isCopyHereDestination = isCopyHereDestination,
+                            anyItemDragging = draggedItem != -1,
+                            draggedBackgroundColor = draggedTabBackgroundColor,
+                            selectedBackgroundColor = selectedTabBackgroundColor,
+                            unselectedBackgroundColor = unselectedTabBackgroundColor,
+                            draggedTextColor = draggedTabTextColor,
+                            unselectedAlpha = 0.5f,
                         )
 
                         var showTabHeaderMenu by remember(tab.slotId) {
@@ -252,7 +254,7 @@ fun TabLayout(
                             }
                         }
 
-                        Row(
+                        Box(
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 100.dp)
                                 .fillMaxHeight()
@@ -261,13 +263,11 @@ fun TabLayout(
                                     mainActivityManager.registerTabDropTarget(index, coords)
                                 }
                                 .background(
-                                    color = backgroundColorAnim.value,
+                                    color = tabVisual.backgroundColor,
                                     shape = tabShape
                                 )
                                 .clip(tabShape)
                                 .combinedClickable(
-                                    indication = null,
-                                    interactionSource = remember { MutableInteractionSource() },
                                     onClick = {
                                         val currentTime = android.os.SystemClock.uptimeMillis()
                                         if (isDragged || draggedItem != -1 || reorderableLazyListState.isAnyItemDragging ||
@@ -350,38 +350,48 @@ fun TabLayout(
                                         )
                                     } else Modifier
                                 ),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                            contentAlignment = Alignment.Center
                         ) {
-                            if (tab.isPinned) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PushPin,
-                                    contentDescription = "Pinned tab",
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .padding(end = 2.dp)
-                                        .alpha(alphaAnim.value),
-                                    tint = if (isDragged) draggedTabTextColor else MaterialTheme.colorScheme.primary
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                if (tab.isPinned) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PushPin,
+                                        contentDescription = "Pinned tab",
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .padding(end = 2.dp)
+                                            .alpha(tabVisual.contentAlpha),
+                                        tint = if (isDragged) draggedTabTextColor else MaterialTheme.colorScheme.primary
+                                    )
+                                    Space(2.dp)
+                                }
+                                if (isCopyHereDestination) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoveToInbox,
+                                        contentDescription = "Copy here destination",
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .alpha(tabVisual.contentAlpha),
+                                        tint = if (isDragged) draggedTabTextColor else MaterialTheme.colorScheme.primary
+                                    )
+                                    Space(4.dp)
+                                }
+                                Text(
+                                    modifier = Modifier.alpha(tabVisual.contentAlpha),
+                                    text = (tab as? FilesTab)?.tabViewLabel ?: tab.header,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (isSelected || isCopyHereDestination) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = tabVisual.textColor
                                 )
-                                Space(2.dp)
                             }
-                            if (isCopyHereDestination) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MoveToInbox,
-                                    contentDescription = "Copy here destination",
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .alpha(alphaAnim.value),
-                                    tint = if (isDragged) draggedTabTextColor else MaterialTheme.colorScheme.primary
-                                )
-                                Space(4.dp)
-                            }
-                            Text(
-                                modifier = Modifier.alpha(alphaAnim.value),
-                                text = (tab as? FilesTab)?.tabViewLabel ?: tab.header,
-                                fontSize = 14.sp,
-                                fontWeight = if (isSelected || isCopyHereDestination) FontWeight.SemiBold else FontWeight.Normal,
-                                color = textColorAnim.value
+                            ActiveTabIndicator(
+                                scale = tabVisual.indicatorScale,
+                                modifier = Modifier.align(if (isAtBottom) Alignment.TopCenter else Alignment.BottomCenter),
+                                width = 28.dp,
+                                height = 3.dp,
                             )
                             if (showTabHeaderMenu && !isDragged && draggedItem == -1 && !reorderableLazyListState.isAnyItemDragging) {
                                 OptionsMenu(
@@ -402,12 +412,12 @@ fun TabLayout(
         if (!plusOnLeft) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(MaterialTheme.shapes.medium)
                     .combinedClickable(
                         onClick = onAddNewTab,
                         onLongClick = {
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            haptic.performHapticFeedback(PrismHaptics.heavy)
                             showResetTabsConfirmDialog = true
                         }
                     ),
@@ -471,10 +481,9 @@ fun OptionsMenu(
             }
         )
     }
-    DropdownMenu(
+    SegmentedDropdownMenu(
         expanded = true,
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         val startupTabsObj = remember {
             (fromJson<StartupTabs>(globalClass.preferencesManager.startupTabs)
@@ -486,190 +495,254 @@ fun OptionsMenu(
             }
         }
 
-        DropdownMenuItem(
-            text = { Text(text = "Duplicate tab") },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Rounded.ContentCopy,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-            },
-            onClick = {
-                globalClass.mainActivityManager.duplicateTabAt(index)
-                onDismiss()
-            }
-        )
-
-        DropdownMenuItem(
-            text = { Text(text = if (tab.isPinned) "Unpin tab" else "Pin tab") },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Rounded.PushPin,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = if (tab.isPinned) MaterialTheme.colorScheme.primary else Color.Unspecified
-                )
-            },
-            onClick = {
-                globalClass.mainActivityManager.togglePinTabAt(index)
-                onDismiss()
-            }
-        )
-
-        @Composable
-        fun addStartupTabMenuItems(
-            tabType: StartupTabType,
-            extra: String = emptyString,
-            canAdd: Boolean,
-            canRemove: Boolean
-        ) {
-            if (canAdd) {
-                DropdownMenuItem(
-                    text = { Text(text = stringResource(R.string.add_to_startup)) },
-                    onClick = {
-                        startupTabs.add(StartupTab(tabType, extra))
-                        globalClass.preferencesManager.startupTabs =
-                            startupTabsObj.copy(tabs = startupTabs).toJson()
-                        onDismiss()
-                        showMsg(globalClass.getString(R.string.added_as_startup_tab))
-                    }
-                )
-            }
-
-            if (canRemove && startupTabs.size > 1) {
-                DropdownMenuItem(
-                    text = { Text(text = stringResource(R.string.remove_from_startup)) },
-                    onClick = {
-                        startupTabs.removeIf {
-                            it.type == tabType && (extra == emptyString || it.extra == extra)
-                        }
-                        globalClass.preferencesManager.startupTabs =
-                            startupTabsObj.copy(tabs = startupTabs).toJson()
-                        onDismiss()
-                        showMsg(globalClass.getString(R.string.removed_from_startup_tabs))
-                    }
-                )
-            }
-        }
-
-        when (tab) {
-            is HomeTab -> {
-                val homeTabs = startupTabs.filter { it.type == StartupTabType.HOME }
-                addStartupTabMenuItems(
-                    tabType = StartupTabType.HOME,
-                    canAdd = homeTabs.isEmpty(),
-                    canRemove = homeTabs.isNotEmpty()
-                )
-            }
-
-            is AppsTab -> {
-                val appsTabs = startupTabs.filter { it.type == StartupTabType.APPS }
-                addStartupTabMenuItems(
-                    tabType = StartupTabType.APPS,
-                    canAdd = appsTabs.isEmpty(),
-                    canRemove = appsTabs.isNotEmpty()
-                )
-            }
-
-            is FilesTab -> {
-                val activeFolder = tab.activeFolder
-                if (activeFolder is LocalFileHolder) {
-                    val uniquePath = activeFolder.uniquePath
-                    val filesTabsPaths = startupTabs
-                        .filter { it.type == StartupTabType.FILES }
-                        .map { it.extra }
-
-                    addStartupTabMenuItems(
-                        tabType = StartupTabType.FILES,
-                        extra = uniquePath,
-                        canAdd = true, // Files tabs can always be added
-                        canRemove = filesTabsPaths.contains(uniquePath)
-                    )
-                } else if (activeFolder is VirtualFileHolder && activeFolder.type == VirtualFileHolder.RECENT) {
-                    val recentTabs = startupTabs.filter { it.type == StartupTabType.RECENT }
-                    addStartupTabMenuItems(
-                        tabType = StartupTabType.RECENT,
-                        canAdd = recentTabs.isEmpty(),
-                        canRemove = recentTabs.isNotEmpty()
-                    )
-                }
-            }
-        }
-
-        if (!tab.isPinned && (globalClass.mainActivityManager.state.value.tabs.size > 1 || tab !is HomeTab)) {
-            DropdownMenuItem(
-                text = { Text(text = stringResource(R.string.close)) },
-                onClick = {
-                    globalClass.mainActivityManager.removeTabAt(index)
-                    onDismiss()
-                }
-            )
-        }
-
-        DropdownMenuItem(
-            text = { Text(text = stringResource(R.string.close_others)) },
-            onClick = { showCloseOthersConfirm = true }
-        )
-
-        DropdownMenuItem(
-            text = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = stringResource(R.string.reopen_closed_tab),
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Space(8.dp)
-                    Box(
-                        modifier = Modifier
-                            .size(20.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
-                                shape = RoundedCornerShape(4.dp)
-                            )
-                            .border(
-                                width = 0.8.dp,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
-                                shape = RoundedCornerShape(4.dp)
-                            )
-                            .clickable {
-                                onDismiss()
-                                onShowClosedTabsHistory()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
+        val menuItems = buildList<@Composable (index: Int, count: Int) -> Unit> {
+            add { itemIndex, itemCount ->
+                SegmentedDropdownMenuItem(
+                    text = { Text(text = "Duplicate tab") },
+                    leadingIcon = {
                         Icon(
-                            imageVector = Icons.Rounded.History,
-                            contentDescription = stringResource(R.string.closed_tabs_history),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(14.dp)
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = {
+                        globalClass.mainActivityManager.duplicateTabAt(index)
+                        onDismiss()
+                    },
+                    index = itemIndex,
+                    count = itemCount,
+                )
+            }
+
+            add { itemIndex, itemCount ->
+                SegmentedDropdownMenuItem(
+                    text = { Text(text = if (tab.isPinned) "Unpin tab" else "Pin tab") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.PushPin,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (tab.isPinned) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                    },
+                    onClick = {
+                        globalClass.mainActivityManager.togglePinTabAt(index)
+                        onDismiss()
+                    },
+                    index = itemIndex,
+                    count = itemCount,
+                )
+            }
+
+            fun addStartupTabMenuItems(
+                tabType: StartupTabType,
+                extra: String = emptyString,
+                canAdd: Boolean,
+                canRemove: Boolean
+            ) {
+                if (canAdd) {
+                    add { itemIndex, itemCount ->
+                        SegmentedDropdownMenuItem(
+                            text = { Text(text = stringResource(R.string.add_to_startup)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                startupTabs.add(StartupTab(tabType, extra))
+                                globalClass.preferencesManager.startupTabs =
+                                    startupTabsObj.copy(tabs = startupTabs).toJson()
+                                onDismiss()
+                                showMsg(globalClass.getString(R.string.added_as_startup_tab))
+                            },
+                            index = itemIndex,
+                            count = itemCount,
                         )
                     }
                 }
-            },
-            onClick = {
-                val reopened = globalClass.mainActivityManager.reopenLastClosedTab()
-                if (!reopened) {
-                    showMsg(globalClass.getString(R.string.no_closed_tabs))
-                }
-                onDismiss()
-            }
-        )
 
-        if (tab !is HomeTab) {
-            DropdownMenuItem(
-                text = { Text(text = stringResource(R.string.home_tab_title)) },
-                onClick = {
-                    globalClass.mainActivityManager.recordClosedTab(tab, index)
-                    globalClass.mainActivityManager.replaceCurrentTabWith(HomeTab())
-                    onDismiss()
+                if (canRemove && startupTabs.size > 1) {
+                    add { itemIndex, itemCount ->
+                        SegmentedDropdownMenuItem(
+                            text = { Text(text = stringResource(R.string.remove_from_startup)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                startupTabs.removeIf {
+                                    it.type == tabType && (extra == emptyString || it.extra == extra)
+                                }
+                                globalClass.preferencesManager.startupTabs =
+                                    startupTabsObj.copy(tabs = startupTabs).toJson()
+                                onDismiss()
+                                showMsg(globalClass.getString(R.string.removed_from_startup_tabs))
+                            },
+                            index = itemIndex,
+                            count = itemCount,
+                        )
+                    }
                 }
-            )
+            }
+
+            when (tab) {
+                is HomeTab -> {
+                    val homeTabs = startupTabs.filter { it.type == StartupTabType.HOME }
+                    addStartupTabMenuItems(
+                        tabType = StartupTabType.HOME,
+                        canAdd = homeTabs.isEmpty(),
+                        canRemove = homeTabs.isNotEmpty()
+                    )
+                }
+
+                is AppsTab -> {
+                    val appsTabs = startupTabs.filter { it.type == StartupTabType.APPS }
+                    addStartupTabMenuItems(
+                        tabType = StartupTabType.APPS,
+                        canAdd = appsTabs.isEmpty(),
+                        canRemove = appsTabs.isNotEmpty()
+                    )
+                }
+
+                is FilesTab -> {
+                    val activeFolder = tab.activeFolder
+                    if (activeFolder is LocalFileHolder) {
+                        val uniquePath = activeFolder.uniquePath
+                        val filesTabsPaths = startupTabs
+                            .filter { it.type == StartupTabType.FILES }
+                            .map { it.extra }
+
+                        addStartupTabMenuItems(
+                            tabType = StartupTabType.FILES,
+                            extra = uniquePath,
+                            canAdd = true, // Files tabs can always be added
+                            canRemove = filesTabsPaths.contains(uniquePath)
+                        )
+                    } else if (activeFolder is VirtualFileHolder && activeFolder.type == VirtualFileHolder.RECENT) {
+                        val recentTabs = startupTabs.filter { it.type == StartupTabType.RECENT }
+                        addStartupTabMenuItems(
+                            tabType = StartupTabType.RECENT,
+                            canAdd = recentTabs.isEmpty(),
+                            canRemove = recentTabs.isNotEmpty()
+                        )
+                    }
+                }
+            }
+
+            if (!tab.isPinned && (globalClass.mainActivityManager.state.value.tabs.size > 1 || tab !is HomeTab)) {
+                add { itemIndex, itemCount ->
+                    SegmentedDropdownMenuItem(
+                        text = { Text(text = stringResource(R.string.close)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            globalClass.mainActivityManager.removeTabAt(index)
+                            onDismiss()
+                        },
+                        index = itemIndex,
+                        count = itemCount,
+                    )
+                }
+            }
+
+            add { itemIndex, itemCount ->
+                SegmentedDropdownMenuItem(
+                    text = { Text(text = stringResource(R.string.close_others)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.ClearAll,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    onClick = { showCloseOthersConfirm = true },
+                    index = itemIndex,
+                    count = itemCount,
+                )
+            }
+
+            add { itemIndex, itemCount ->
+                SegmentedDropdownMenuItem(
+                    text = { Text(text = stringResource(R.string.reopen_closed_tab)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.History,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    trailingIcon = {
+                        Box(
+                            modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable {
+                                    onDismiss()
+                                    onShowClosedTabsHistory()
+                                }
+                                .padding(horizontal = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "History",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    },
+                    onClick = {
+                        val reopened = globalClass.mainActivityManager.reopenLastClosedTab()
+                        if (!reopened) {
+                            showMsg(globalClass.getString(R.string.no_closed_tabs))
+                        }
+                        onDismiss()
+                    },
+                    index = itemIndex,
+                    count = itemCount,
+                )
+            }
+
+            if (tab !is HomeTab) {
+                add { itemIndex, itemCount ->
+                    SegmentedDropdownMenuItem(
+                        text = { Text(text = stringResource(R.string.home_tab_title)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Home,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            globalClass.mainActivityManager.recordClosedTab(tab, index)
+                            globalClass.mainActivityManager.replaceCurrentTabWith(HomeTab())
+                            onDismiss()
+                        },
+                        index = itemIndex,
+                        count = itemCount,
+                    )
+                }
+            }
+        }
+
+        menuItems.forEachIndexed { itemIndex, item ->
+            item(itemIndex, menuItems.size)
         }
     }
 }
@@ -723,10 +796,8 @@ fun ClosedTabsHistoryDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(MaterialTheme.shapes.small)
                                 .combinedClickable(
-                                    indication = null,
-                                    interactionSource = remember { MutableInteractionSource() },
                                     onClick = {
                                         mainActivityManager.reopenClosedTab(entry)
                                         onDismiss()
@@ -765,7 +836,7 @@ fun ClosedTabsHistoryDialog(
                                     mainActivityManager.removeClosedTab(entry)
                                     history = mainActivityManager.getClosedTabsHistorySnapshot()
                                 },
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
@@ -802,5 +873,91 @@ fun ClosedTabsHistoryDialog(
                 Text(stringResource(R.string.close))
             }
         }
+    )
+}
+
+internal data class TabVisualState(
+    val backgroundColor: Color,
+    val textColor: Color,
+    val contentAlpha: Float,
+    val indicatorScale: Float,
+)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun rememberTabVisualState(
+    isSelected: Boolean,
+    isDragged: Boolean,
+    isDragHovered: Boolean,
+    isCopyHereDestination: Boolean,
+    anyItemDragging: Boolean,
+    draggedBackgroundColor: Color,
+    selectedBackgroundColor: Color,
+    unselectedBackgroundColor: Color,
+    draggedTextColor: Color,
+    unselectedAlpha: Float,
+): TabVisualState {
+    val motionScheme = MaterialTheme.motionScheme
+    val backgroundColor by animateColorAsState(
+        targetValue = if (isDragged || isDragHovered) {
+            draggedBackgroundColor
+        } else if (isCopyHereDestination) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isSelected) 0.9f else 0.55f)
+        } else if (isSelected) {
+            selectedBackgroundColor
+        } else {
+            unselectedBackgroundColor
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "tabBg"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (isDragged || isDragHovered) {
+            draggedTextColor
+        } else if (isCopyHereDestination) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            Color.Unspecified
+        },
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "tabText"
+    )
+    val contentAlpha by animateFloatAsState(
+        targetValue = if ((isSelected || isCopyHereDestination || isDragHovered) && !anyItemDragging) 1f else unselectedAlpha,
+        animationSpec = motionScheme.fastEffectsSpec(),
+        label = "tabAlpha"
+    )
+    val indicatorScale by animateFloatAsState(
+        targetValue = if (isSelected && !isDragged && !isDragHovered) 1f else 0f,
+        animationSpec = motionScheme.fastSpatialSpec(),
+        label = "tabIndicatorScale"
+    )
+    return TabVisualState(
+        backgroundColor = backgroundColor,
+        textColor = textColor,
+        contentAlpha = contentAlpha,
+        indicatorScale = indicatorScale,
+    )
+}
+
+@Composable
+internal fun ActiveTabIndicator(
+    scale: Float,
+    modifier: Modifier = Modifier,
+    width: Dp = 28.dp,
+    height: Dp = 3.dp,
+) {
+    Box(
+        modifier = modifier
+            .width(width)
+            .height(height)
+            .graphicsLayer {
+                scaleX = scale
+                alpha = scale.coerceIn(0f, 1f)
+            }
+            .background(
+                color = MaterialTheme.colorScheme.primary,
+                shape = CircleShape
+            )
     )
 }
