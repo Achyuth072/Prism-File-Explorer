@@ -21,7 +21,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +47,7 @@ import com.techflyers.compose.file.explorer.office.OfficeEngineState
 import com.techflyers.compose.file.explorer.plugin.PluginInstallDialog
 import com.techflyers.prism.plugin.api.PrismPlugin
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LibreOfficeDownloadDialog(
     visible: Boolean,
@@ -223,7 +224,7 @@ fun LibreOfficeDownloadDialog(
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                            LoadingIndicator(modifier = Modifier.size(36.dp))
                             Text(
                                 text = "Extracting and verifying LibreOffice runtime…",
                                 style = MaterialTheme.typography.bodyMedium,

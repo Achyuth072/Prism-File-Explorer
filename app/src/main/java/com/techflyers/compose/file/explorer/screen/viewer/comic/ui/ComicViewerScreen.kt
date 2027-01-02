@@ -1,5 +1,7 @@
 package com.techflyers.compose.file.explorer.screen.viewer.comic.ui
 
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSlider
+
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -10,7 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,10 +43,13 @@ import androidx.compose.material.icons.rounded.OpenInNew
 import com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog.ExtendedMetadataSheet
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Button
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +66,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,9 +75,12 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -91,7 +99,37 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 
-@OptIn(ExperimentalMaterial3Api::class)
+internal enum class ComicViewerScreenState {
+    Loading,
+    Error,
+    Empty,
+    Content,
+}
+
+internal fun resolveComicViewerScreenState(
+    isLoading: Boolean,
+    errorMessage: String?,
+    pageCount: Int,
+): ComicViewerScreenState = when {
+    isLoading -> ComicViewerScreenState.Loading
+    errorMessage != null -> ComicViewerScreenState.Error
+    pageCount <= 0 -> ComicViewerScreenState.Empty
+    else -> ComicViewerScreenState.Content
+}
+
+internal enum class ComicTapZone {
+    Previous,
+    ToggleControls,
+    Next,
+}
+
+internal fun resolveComicTapZone(xRatio: Float): ComicTapZone = when {
+    xRatio < 0.33f -> ComicTapZone.Previous
+    xRatio > 0.67f -> ComicTapZone.Next
+    else -> ComicTapZone.ToggleControls
+}
+
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ComicViewerScreen(
     instance: ComicViewerInstance,
@@ -104,44 +142,43 @@ fun ComicViewerScreen(
         instance.load(context)
     }
 
-    if (instance.isLoading) {
+    val screenState = resolveComicViewerScreenState(
+        isLoading = instance.isLoading,
+        errorMessage = instance.errorMessage,
+        pageCount = instance.pageCount,
+    )
+
+    if (screenState == ComicViewerScreenState.Loading) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            ContainedLoadingIndicator()
         }
         return
     }
 
-    if (instance.errorMessage != null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .padding(24.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = instance.errorMessage ?: "Unknown error",
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(16.dp))
-                TextButton(onClick = onBackPress) {
-                    Text("Go Back")
-                }
-            }
-        }
+    if (screenState == ComicViewerScreenState.Error) {
+        ComicViewerStatusPlaceholder(
+            title = instance.errorMessage ?: "Unknown error",
+            onBackPress = onBackPress,
+        )
+        return
+    }
+
+    if (screenState == ComicViewerScreenState.Empty) {
+        ComicViewerStatusPlaceholder(
+            icon = Icons.AutoMirrored.Rounded.MenuBook,
+            title = stringResource(R.string.comic_no_pages_found),
+            subtitle = stringResource(R.string.comic_no_pages_found_desc),
+            onBackPress = onBackPress,
+        )
         return
     }
 
     val pageCount = instance.pageCount
-    if (pageCount == 0) return
 
     val pagerState = rememberPagerState(
         initialPage = instance.currentPage.coerceIn(0, pageCount - 1),
@@ -165,11 +202,42 @@ fun ComicViewerScreen(
     }
 
     val isRtl = instance.readingDirection == ComicReadingDirection.RTL
+    var containerWidthPx by remember { mutableIntStateOf(0) }
+
+    fun handleViewerTap(offset: Offset) {
+        val xRatio = if (containerWidthPx > 0) {
+            (offset.x / containerWidthPx.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0.5f
+        }
+        when (resolveComicTapZone(xRatio)) {
+            ComicTapZone.Previous -> {
+                val targetPage = if (isRtl) pagerState.currentPage + 1 else pagerState.currentPage - 1
+                if (targetPage in 0 until pageCount) {
+                    coroutineScope.launch {
+                        pagerState.animateScrollToPage(targetPage)
+                    }
+                }
+            }
+            ComicTapZone.Next -> {
+                val targetPage = if (isRtl) pagerState.currentPage - 1 else pagerState.currentPage + 1
+                if (targetPage in 0 until pageCount) {
+                    coroutineScope.launch {
+                        pagerState.animateScrollToPage(targetPage)
+                    }
+                }
+            }
+            ComicTapZone.ToggleControls -> {
+                showControls = !showControls
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .onSizeChanged { containerWidthPx = it.width }
     ) {
         // Main Horizontal Pager
         HorizontalPager(
@@ -200,55 +268,25 @@ fun ComicViewerScreen(
                             .build(),
                         contentDescription = "Page ${pageIndex + 1}",
                         contentScale = contentScale,
+                        onClick = { offset -> handleViewerTap(offset) },
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(36.dp),
-                        color = Color.White.copy(alpha = 0.5f)
-                    )
-                }
-            }
-        }
-
-        // Tap zones for navigation: Left third (prev), Center third (toggle UI), Right third (next)
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val totalWidth = maxWidth
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(pageCount, isRtl) {
-                        detectTapGestures(
-                            onTap = { offset ->
-                                val xRatio = offset.x / totalWidth.toPx()
-                                when {
-                                    xRatio < 0.33f -> {
-                                        // Left tap
-                                        val targetPage = if (isRtl) pagerState.currentPage + 1 else pagerState.currentPage - 1
-                                        if (targetPage in 0 until pageCount) {
-                                            coroutineScope.launch {
-                                                pagerState.animateScrollToPage(targetPage)
-                                            }
-                                        }
-                                    }
-                                    xRatio > 0.67f -> {
-                                        // Right tap
-                                        val targetPage = if (isRtl) pagerState.currentPage - 1 else pagerState.currentPage + 1
-                                        if (targetPage in 0 until pageCount) {
-                                            coroutineScope.launch {
-                                                pagerState.animateScrollToPage(targetPage)
-                                            }
-                                        }
-                                    }
-                                    else -> {
-                                        // Center tap: toggle controls
-                                        showControls = !showControls
-                                    }
-                                }
-                            }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(pageCount, isRtl, containerWidthPx) {
+                                detectTapGestures(onTap = { offset -> handleViewerTap(offset) })
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LoadingIndicator(
+                            modifier = Modifier.size(36.dp),
+                            color = Color.White.copy(alpha = 0.7f)
                         )
                     }
-            )
+                }
+            }
         }
 
         // Floating Top App Bar
@@ -300,18 +338,21 @@ fun ComicViewerScreen(
                                     tint = Color.White
                                 )
                             }
-                            DropdownMenu(
+                            SegmentedDropdownMenu(
                                 expanded = showFitMenu,
                                 onDismissRequest = { showFitMenu = false }
                             ) {
-                                ComicFitMode.entries.forEach { mode ->
-                                    DropdownMenuItem(
+                                ComicFitMode.entries.forEachIndexed { index, mode ->
+                                    SegmentedDropdownMenuItem(
                                         text = {
                                             Text(
                                                 text = mode.label,
                                                 fontWeight = if (instance.fitMode == mode) FontWeight.Bold else FontWeight.Normal
                                             )
                                         },
+                                        index = index,
+                                        count = ComicFitMode.entries.size,
+                                        selected = instance.fitMode == mode,
                                         onClick = {
                                             instance.fitMode = mode
                                             showFitMenu = false
@@ -342,17 +383,19 @@ fun ComicViewerScreen(
                                         tint = Color.White
                                     )
                                 }
-                                DropdownMenu(
+                                SegmentedDropdownMenu(
                                     expanded = showBookmarksMenu,
                                     onDismissRequest = { showBookmarksMenu = false }
                                 ) {
-                                    instance.bookmarks.forEach { bookmark ->
-                                        DropdownMenuItem(
+                                    instance.bookmarks.forEachIndexed { index, bookmark ->
+                                        SegmentedDropdownMenuItem(
                                             text = {
                                                 Text(
                                                     text = "${bookmark.title} (Page ${bookmark.pageIndex + 1})"
                                                 )
                                             },
+                                            index = index,
+                                            count = instance.bookmarks.size,
                                             onClick = {
                                                 coroutineScope.launch {
                                                     pagerState.scrollToPage(bookmark.pageIndex)
@@ -450,7 +493,7 @@ fun ComicViewerScreen(
                         }
 
                         // Slider
-                        Slider(
+                        ExpressiveSlider(
                             value = sliderPosition,
                             onValueChange = { sliderPosition = it },
                             onValueChangeFinished = {
@@ -460,6 +503,7 @@ fun ComicViewerScreen(
                                 }
                             },
                             valueRange = 0f..(pageCount - 1).toFloat(),
+                            stepSize = 1f,
                             modifier = Modifier.weight(1f)
                         )
 
@@ -519,37 +563,49 @@ fun ComicViewerScreen(
         // Jump to Page Dialog
         if (showJumpDialog) {
             var inputPage by remember { mutableStateOf("${pagerState.currentPage + 1}") }
+            val parsedPage = inputPage.toIntOrNull()
+            val isValidPage = parsedPage != null && parsedPage in 1..pageCount
+            val submitJump = {
+                if (isValidPage && parsedPage != null) {
+                    coroutineScope.launch { pagerState.scrollToPage(parsedPage - 1) }
+                    showJumpDialog = false
+                }
+            }
             AlertDialog(
                 onDismissRequest = { showJumpDialog = false },
-                title = { Text("Jump to Page") },
+                shape = RoundedCornerShape(28.dp),
+                title = {
+                    Text(
+                        text = "Jump to Page",
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                },
                 text = {
                     Column {
-                        Text("Enter a page number (1 - $pageCount):", fontSize = 14.sp)
-                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Enter a page number between 1 and $pageCount.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(12.dp))
                         OutlinedTextField(
                             value = inputPage,
                             onValueChange = { inputPage = it },
+                            label = { Text("Page (1 - $pageCount)") },
+                            shape = RoundedCornerShape(16.dp),
+                            isError = inputPage.isNotEmpty() && !isValidPage,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
-                            keyboardActions = KeyboardActions(onDone = {
-                                val p = inputPage.toIntOrNull()
-                                if (p != null && p in 1..pageCount) {
-                                    coroutineScope.launch { pagerState.scrollToPage(p - 1) }
-                                    showJumpDialog = false
-                                }
-                            })
+                            keyboardActions = KeyboardActions(onDone = { submitJump() })
                         )
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        val p = inputPage.toIntOrNull()
-                        if (p != null && p in 1..pageCount) {
-                            coroutineScope.launch { pagerState.scrollToPage(p - 1) }
-                            showJumpDialog = false
-                        }
-                    }) {
+                    Button(
+                        enabled = isValidPage,
+                        onClick = submitJump
+                    ) {
                         Text("Jump")
                     }
                 },
@@ -615,6 +671,53 @@ fun ComicViewerScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComicViewerStatusPlaceholder(
+    title: String,
+    onBackPress: () -> Unit,
+    icon: ImageVector? = null,
+    subtitle: String? = null,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier.size(48.dp),
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+            )
+            if (subtitle != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.7f),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Spacer(Modifier.height(20.dp))
+            FilledTonalButton(onClick = onBackPress) {
+                Text(stringResource(R.string.go_back))
             }
         }
     }

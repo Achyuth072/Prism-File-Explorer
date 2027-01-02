@@ -2,6 +2,9 @@
 
 package com.techflyers.compose.file.explorer.screen.viewer.model3d.ui
 
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSlider
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSliderRow
+
 import android.content.Intent
 import android.net.Uri
 import android.view.SurfaceView
@@ -56,7 +59,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -98,6 +101,7 @@ import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ModelViewerScreen(
     instance: ModelViewerInstance,
@@ -150,7 +154,7 @@ fun ModelViewerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                ContainedLoadingIndicator()
                 Text(
                     text = "Preparing 3D mesh…",
                     style = MaterialTheme.typography.bodyMedium,
@@ -462,7 +466,7 @@ private fun AnimationTransportBar(
                         tint = Color.White
                     )
                 }
-                Slider(
+                ExpressiveSlider(
                     value = state.animationCurrentSec.coerceIn(0f, state.animationDurationSec.coerceAtLeast(0.01f)),
                     onValueChange = onSeek,
                     valueRange = 0f..state.animationDurationSec.coerceAtLeast(0.01f),
@@ -531,29 +535,23 @@ private fun SceneInspectorSheetContent(
             }
         }
 
-        Column {
-            Text(
-                text = "Ambient IBL Intensity (${(state.iblIntensity / 1000f).toInt()}k lux)",
-                style = MaterialTheme.typography.labelMedium
-            )
-            Slider(
-                value = state.iblIntensity,
-                onValueChange = { instance.setIblIntensity(it) },
-                valueRange = 5_000f..80_000f
-            )
-        }
+        ExpressiveSliderRow(
+            label = "Ambient IBL Intensity",
+            value = state.iblIntensity,
+            onValueChange = { instance.setIblIntensity(it) },
+            valueRange = 5_000f..80_000f,
+            valueLabel = "${(state.iblIntensity / 1000f).toInt()}k lux",
+            stepSize = 5_000f
+        )
 
-        Column {
-            Text(
-                text = "Key Light Azimuth (${state.lightAngleDeg.toInt()}°)",
-                style = MaterialTheme.typography.labelMedium
-            )
-            Slider(
-                value = state.lightAngleDeg,
-                onValueChange = { instance.setLightAngle(it) },
-                valueRange = 0f..360f
-            )
-        }
+        ExpressiveSliderRow(
+            label = "Key Light Azimuth",
+            value = state.lightAngleDeg,
+            onValueChange = { instance.setLightAngle(it) },
+            valueRange = 0f..360f,
+            valueLabel = "${state.lightAngleDeg.toInt()}°",
+            stepSize = 15f
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),

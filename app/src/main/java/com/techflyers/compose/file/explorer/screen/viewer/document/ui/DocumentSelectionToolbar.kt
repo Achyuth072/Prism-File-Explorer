@@ -8,6 +8,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -29,12 +30,16 @@ import androidx.compose.material.icons.rounded.Highlight
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.StrikethroughS
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.ripple
+import com.techflyers.compose.file.explorer.common.ui.pressMorphClip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +71,7 @@ val SelectionHighlightColors: List<Color> = listOf(
     Color(0xFFFF9500)  // Orange
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DocumentSelectionToolbar(
     visible: Boolean,
@@ -106,14 +112,16 @@ fun DocumentSelectionToolbar(
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn() + scaleIn(initialScale = 0.9f),
-        exit = fadeOut() + scaleOut(targetScale = 0.9f),
+        enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
+            scaleIn(MaterialTheme.motionScheme.fastSpatialSpec(), initialScale = 0.9f),
+        exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+            scaleOut(MaterialTheme.motionScheme.fastSpatialSpec(), targetScale = 0.9f),
         modifier = modifier.then(inPlaceModifier)
     ) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.96f),
-            tonalElevation = 8.dp,
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
             shadowElevation = 8.dp,
             modifier = Modifier
                 .padding(horizontal = 16.dp)
@@ -145,6 +153,7 @@ fun DocumentSelectionToolbar(
                     }
                     IconButton(
                         onClick = { showColorPicker = false },
+                        shapes = IconButtonDefaults.shapes(),
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
@@ -208,6 +217,7 @@ fun DocumentSelectionToolbar(
 
                     IconButton(
                         onClick = onDismiss,
+                        shapes = IconButtonDefaults.shapes(),
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
@@ -223,6 +233,7 @@ fun DocumentSelectionToolbar(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SelectionActionItem(
     icon: ImageVector,
@@ -230,11 +241,17 @@ private fun SelectionActionItem(
     tint: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val itemShape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .pressMorphClip(interactionSource, itemShape, pressedRadius = 8.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            )
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -246,7 +263,7 @@ private fun SelectionActionItem(
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
+            style = MaterialTheme.typography.labelMedium,
             color = tint
         )
     }

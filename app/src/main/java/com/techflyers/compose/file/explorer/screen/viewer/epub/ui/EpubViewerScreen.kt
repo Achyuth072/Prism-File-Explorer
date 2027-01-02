@@ -1,5 +1,7 @@
 package com.techflyers.compose.file.explorer.screen.viewer.epub.ui
 
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSlider
+
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.view.ViewGroup
@@ -47,17 +49,17 @@ import androidx.compose.material.icons.rounded.FormatAlignLeft
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.List
+import androidx.compose.material.icons.rounded.MoreVert
 import com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog.ExtendedMetadataSheet
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
+import com.techflyers.compose.file.explorer.common.ui.SegmentedPicker
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,9 +68,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import com.techflyers.compose.file.explorer.common.ui.SegmentedPicker
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -88,6 +89,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -106,7 +108,7 @@ import java.util.Date
 import java.util.Locale
 
 @SuppressLint("SetJavaScriptEnabled")
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EpubViewerScreen(
     instance: EpubViewerInstance,
@@ -126,7 +128,7 @@ fun EpubViewerScreen(
                 .background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.Center
         ) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            ContainedLoadingIndicator()
         }
         return
     }
@@ -162,6 +164,7 @@ fun EpubViewerScreen(
     var showTocSheet by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var showThemeMenu by remember { mutableStateOf(false) }
+    var showOverflowMenu by remember { mutableStateOf(false) }
     var showMetadataSheet by remember { mutableStateOf(false) }
     var tocSelectedTab by remember { mutableIntStateOf(0) } // 0 = Contents, 1 = Bookmarks
 
@@ -394,36 +397,118 @@ fun EpubViewerScreen(
                                 )
                             }
 
-                            // Add Bookmark
-                            IconButton(onClick = {
-                                webViewRef?.evaluateJavascript("window.getScrollProgress();") { res ->
-                                    val progress = res?.toFloatOrNull() ?: 0f
-                                    instance.addBookmark(context, progress)
-                                    Toast.makeText(context, "Bookmark added", Toast.LENGTH_SHORT).show()
-                                }
-                            }) {
+                            // Typography & Layout Settings
+                            IconButton(onClick = { showSettingsSheet = true }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.BookmarkAdd,
-                                    contentDescription = "Add Bookmark",
+                                    imageVector = Icons.Rounded.FormatSize,
+                                    contentDescription = "Reading Settings",
                                     tint = contentColor
                                 )
                             }
 
-                            // Theme Selector
+                            // Table of Contents & Bookmarks
+                            IconButton(onClick = { showTocSheet = true }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.List,
+                                    contentDescription = "Table of Contents",
+                                    tint = contentColor
+                                )
+                            }
+
+                            // Secondary Actions Overflow Menu
                             Box {
-                                IconButton(onClick = { showThemeMenu = true }) {
+                                IconButton(onClick = { showOverflowMenu = true }) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Palette,
-                                        contentDescription = "Theme",
+                                        imageVector = Icons.Rounded.MoreVert,
+                                        contentDescription = stringResource(R.string.more_options),
                                         tint = contentColor
                                     )
                                 }
-                                DropdownMenu(
+                                SegmentedDropdownMenu(
+                                    expanded = showOverflowMenu,
+                                    onDismissRequest = { showOverflowMenu = false }
+                                ) {
+                                    SegmentedDropdownMenuItem(
+                                        text = { Text("Add Bookmark") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Rounded.BookmarkAdd,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        },
+                                        index = 0,
+                                        count = 4,
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            webViewRef?.evaluateJavascript("window.getScrollProgress();") { res ->
+                                                val progress = res?.toFloatOrNull() ?: 0f
+                                                instance.addBookmark(context, progress)
+                                                Toast.makeText(context, "Bookmark added", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    )
+                                    SegmentedDropdownMenuItem(
+                                        text = { Text("Theme") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Palette,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        },
+                                        index = 1,
+                                        count = 4,
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            showThemeMenu = true
+                                        }
+                                    )
+                                    SegmentedDropdownMenuItem(
+                                        text = { Text("Info") },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Info,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        },
+                                        index = 2,
+                                        count = 4,
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            showMetadataSheet = true
+                                        }
+                                    )
+                                    SegmentedDropdownMenuItem(
+                                        text = { Text(stringResource(R.string.open_with)) },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Rounded.OpenInNew,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        },
+                                        index = 3,
+                                        count = 4,
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            val openIntent = Intent(Intent.ACTION_VIEW).apply {
+                                                setDataAndType(instance.uri, "application/epub+zip")
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            context.startActivity(
+                                                Intent.createChooser(openIntent, context.getString(R.string.open_with))
+                                            )
+                                        }
+                                    )
+                                }
+                                SegmentedDropdownMenu(
                                     expanded = showThemeMenu,
                                     onDismissRequest = { showThemeMenu = false }
                                 ) {
-                                    EpubTheme.entries.forEach { t ->
-                                        DropdownMenuItem(
+                                    EpubTheme.entries.forEachIndexed { index, t ->
+                                        SegmentedDropdownMenuItem(
                                             text = {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                                     Box(
@@ -445,6 +530,9 @@ fun EpubViewerScreen(
                                                     )
                                                 }
                                             },
+                                            index = index,
+                                            count = EpubTheme.entries.size,
+                                            selected = instance.theme == t,
                                             onClick = {
                                                 instance.updateTheme(context, t)
                                                 showThemeMenu = false
@@ -452,51 +540,6 @@ fun EpubViewerScreen(
                                         )
                                     }
                                 }
-                            }
-
-                            // Typography & Layout Settings
-                            IconButton(onClick = { showSettingsSheet = true }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.FormatSize,
-                                    contentDescription = "Reading Settings",
-                                    tint = contentColor
-                                )
-                            }
-
-                            // Table of Contents & Bookmarks
-                            IconButton(onClick = { showTocSheet = true }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.List,
-                                    contentDescription = "Table of Contents",
-                                    tint = contentColor
-                                )
-                            }
-
-                            // Extended Metadata Info
-                            IconButton(onClick = { showMetadataSheet = true }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Info,
-                                    contentDescription = "Extended Metadata",
-                                    tint = contentColor
-                                )
-                            }
-
-                            // Open With
-                            IconButton(onClick = {
-                                val openUri = com.techflyers.compose.file.explorer.common.IntentUriHelper.toShareableUri(context, instance.uri)
-                                val openIntent = com.techflyers.compose.file.explorer.common.IntentUriHelper.buildViewIntent(openUri, "application/epub+zip")
-                                context.startActivity(
-                                    com.techflyers.compose.file.explorer.common.IntentUriHelper.createGrantingChooser(
-                                        openIntent,
-                                        context.getString(R.string.open_with)
-                                    )
-                                )
-                            }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.OpenInNew,
-                                    contentDescription = "Open With",
-                                    tint = contentColor
-                                )
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
@@ -680,25 +723,15 @@ fun EpubViewerScreen(
 
                     // 1. Reading Mode (Paged vs Continuous)
                     Text("Reading Mode", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(
+                    SegmentedPicker(
+                        items = listOf(false, true),
+                        selected = instance.isPaged,
+                        onSelect = { instance.updatePaged(context, it) },
+                        label = { if (it) "Paged Flip" else "Continuous" },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = !instance.isPaged,
-                            onClick = { instance.updatePaged(context, false) },
-                            label = { Text("Continuous Scroll") },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FilterChip(
-                            selected = instance.isPaged,
-                            onClick = { instance.updatePaged(context, true) },
-                            label = { Text("Paged Flip") },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                            .padding(vertical = 8.dp)
+                    )
 
                     Spacer(Modifier.height(8.dp))
 
@@ -718,10 +751,11 @@ fun EpubViewerScreen(
                         TextButton(onClick = { instance.updateFontSize(context, (instance.fontSizePercent - 10).coerceAtLeast(70)) }) {
                             Text("A-", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         }
-                        Slider(
+                        ExpressiveSlider(
                             value = instance.fontSizePercent.toFloat(),
                             onValueChange = { instance.updateFontSize(context, it.toInt()) },
                             valueRange = 70f..250f,
+                            stepSize = 10f,
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = { instance.updateFontSize(context, (instance.fontSizePercent + 10).coerceAtMost(250)) }) {
@@ -733,60 +767,52 @@ fun EpubViewerScreen(
 
                     // 3. Font Family
                     Text("Typeface", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(
+                    SegmentedPicker(
+                        items = listOf("sans-serif", "serif", "monospace"),
+                        selected = instance.fontFamily,
+                        onSelect = { instance.updateFontFamily(context, it) },
+                        label = { family ->
+                            when (family) {
+                                "sans-serif" -> "Sans"
+                                "serif" -> "Serif"
+                                else -> "Mono"
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val fonts = listOf("sans-serif" to "Sans", "serif" to "Serif", "monospace" to "Mono")
-                        fonts.forEach { (family, label) ->
-                            FilterChip(
-                                selected = instance.fontFamily == family,
-                                onClick = { instance.updateFontFamily(context, family) },
-                                label = { Text(label) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
+                            .padding(vertical = 8.dp)
+                    )
 
                     Spacer(Modifier.height(8.dp))
 
-                    // 4. Line Spacing & Text Alignment
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Line Spacing", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                val spacings = listOf(1.3f to "1.3", 1.65f to "1.65", 2.0f to "2.0")
-                                spacings.forEach { (spc, label) ->
-                                    FilterChip(
-                                        selected = kotlin.math.abs(instance.lineHeight - spc) < 0.1f,
-                                        onClick = { instance.updateLineHeight(context, spc) },
-                                        label = { Text(label) }
-                                    )
-                                }
-                            }
-                        }
+                    // 4. Line Spacing
+                    val spacings = listOf(1.3f, 1.65f, 2.0f)
+                    val selectedSpacing = spacings.minByOrNull { kotlin.math.abs(instance.lineHeight - it) } ?: 1.65f
+                    Text("Line Spacing", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SegmentedPicker(
+                        items = spacings,
+                        selected = selectedSpacing,
+                        onSelect = { instance.updateLineHeight(context, it) },
+                        label = { it.toString() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                    )
 
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Alignment", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                FilterChip(
-                                    selected = instance.textAlign == "justify",
-                                    onClick = { instance.updateTextAlign(context, "justify") },
-                                    label = { Icon(Icons.Rounded.FormatAlignJustify, contentDescription = "Justify", Modifier.size(18.dp)) }
-                                )
-                                FilterChip(
-                                    selected = instance.textAlign == "left",
-                                    onClick = { instance.updateTextAlign(context, "left") },
-                                    label = { Icon(Icons.Rounded.FormatAlignLeft, contentDescription = "Left", Modifier.size(18.dp)) }
-                                )
-                            }
-                        }
-                    }
+                    Spacer(Modifier.height(8.dp))
+
+                    // 5. Text Alignment
+                    Text("Alignment", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SegmentedPicker(
+                        items = listOf("justify", "left"),
+                        selected = instance.textAlign,
+                        onSelect = { instance.updateTextAlign(context, it) },
+                        label = { if (it == "justify") "Justify" else "Left" },
+                        icon = { if (it == "justify") Icons.Rounded.FormatAlignJustify else Icons.Rounded.FormatAlignLeft },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                    )
 
                     Spacer(Modifier.height(24.dp))
                 }
@@ -805,18 +831,12 @@ fun EpubViewerScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    TabRow(selectedTabIndex = tocSelectedTab) {
-                        Tab(
-                            selected = tocSelectedTab == 0,
-                            onClick = { tocSelectedTab = 0 },
-                            text = { Text("Table of Contents") }
-                        )
-                        Tab(
-                            selected = tocSelectedTab == 1,
-                            onClick = { tocSelectedTab = 1 },
-                            text = { Text("Bookmarks") }
-                        )
-                    }
+                    SegmentedPicker(
+                        labels = listOf("Table of Contents", "Bookmarks"),
+                        selectedIndex = tocSelectedTab,
+                        onSelectIndex = { tocSelectedTab = it },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
 
                     Spacer(Modifier.height(12.dp))
 

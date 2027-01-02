@@ -4,7 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
-import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.techflyers.compose.file.explorer.common.ui.PrismHaptics
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -76,7 +77,7 @@ internal fun SheetRowScrubber(
 ) {
     if (rowCount < 60) return
 
-    val view = LocalView.current
+    val haptics = LocalHapticFeedback.current
     var isDragging by remember { mutableStateOf(false) }
     var dragRow by remember { mutableIntStateOf(0) }
     val lastSpan = (rowCount - 1).coerceAtLeast(1)
@@ -89,7 +90,7 @@ internal fun SheetRowScrubber(
 
     LaunchedEffect(dragRow, isDragging) {
         if (isDragging) {
-            runCatching { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+            haptics.performHapticFeedback(PrismHaptics.sliderTick)
             runCatching { listState.scrollToItem(dragRow) }
         }
     }
@@ -112,7 +113,7 @@ internal fun SheetRowScrubber(
                     detectTapGestures { offset ->
                         val target = ((offset.y / size.height) * lastSpan).roundToInt().coerceIn(0, lastSpan)
                         dragRow = target
-                        runCatching { view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK) }
+                        haptics.performHapticFeedback(PrismHaptics.click)
                     }
                 }
                 .pointerInput(rowCount) {

@@ -1,5 +1,7 @@
 package com.techflyers.compose.file.explorer.screen.viewer.document.ui
 
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSlider
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -70,9 +72,8 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import com.techflyers.compose.file.explorer.common.ui.SegmentedPicker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -208,27 +209,12 @@ fun DocumentBottomRibbon(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         // Category Tabs
-                        TabRow(
-                            selectedTabIndex = selectedTab,
-                            containerColor = Color.Transparent,
-                            divider = {}
-                        ) {
-                            Tab(
-                                selected = selectedTab == 0,
-                                onClick = { selectedTab = 0 },
-                                text = { Text("Annotate", fontWeight = FontWeight.SemiBold) }
-                            )
-                            Tab(
-                                selected = selectedTab == 1,
-                                onClick = { selectedTab = 1 },
-                                text = { Text("View", fontWeight = FontWeight.SemiBold) }
-                            )
-                            Tab(
-                                selected = selectedTab == 2,
-                                onClick = { selectedTab = 2 },
-                                text = { Text("Tools", fontWeight = FontWeight.SemiBold) }
-                            )
-                        }
+                        SegmentedPicker(
+                            labels = listOf("Annotate", "View", "Tools"),
+                            selectedIndex = selectedTab,
+                            onSelectIndex = { selectedTab = it },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
 
                         Spacer(modifier = Modifier.height(10.dp))
 
@@ -399,10 +385,11 @@ fun DocumentBottomRibbon(
                                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Slider(
+                                    ExpressiveSlider(
                                         value = currentStrokeWidth,
                                         onValueChange = onStrokeWidthChange,
                                         valueRange = 2f..24f,
+                                        stepSize = 1f,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
@@ -461,10 +448,11 @@ fun DocumentBottomRibbon(
                                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Slider(
+                                    ExpressiveSlider(
                                         value = autoScrollSpeed,
                                         onValueChange = onAutoScrollSpeedChange,
                                         valueRange = 0.5f..4.0f,
+                                        stepSize = 0.1f,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }

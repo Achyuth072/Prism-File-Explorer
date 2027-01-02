@@ -6,32 +6,45 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,12 +55,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.techflyers.compose.file.explorer.common.ui.BottomSheetDialog
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.SheetTitle
+import com.techflyers.compose.file.explorer.common.ui.pressMorphClip
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.viewer.pdf.operations.PageNumberAlign
 import com.techflyers.compose.file.explorer.screen.viewer.pdf.operations.PdfAnnotationEntry
 import com.techflyers.compose.file.explorer.screen.viewer.pdf.operations.PdfOperations
@@ -73,6 +92,7 @@ private fun announceSaved(context: Context, files: List<File>) {
     Toast.makeText(context, "Saved to $where: $what", Toast.LENGTH_LONG).show()
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ToolDialog(
     title: String,
@@ -86,7 +106,9 @@ private fun ToolDialog(
 ) {
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(title) },
+        shape = MaterialTheme.shapes.largeIncreased,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = { Text(title, style = MaterialTheme.typography.headlineSmallEmphasized) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 content()
@@ -96,18 +118,27 @@ private fun ToolDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm, enabled = confirmEnabled && !busy) {
+            Button(
+                onClick = onConfirm,
+                enabled = confirmEnabled && !busy,
+                shapes = ButtonDefaults.shapes()
+            ) {
                 if (busy) {
-                    CircularProgressIndicator(
+                    LoadingIndicator(
                         modifier = Modifier.padding(end = 8.dp).size(16.dp),
-                        strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                 }
                 Text(confirmLabel)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") } }
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !busy,
+                shapes = ButtonDefaults.shapes()
+            ) { Text("Cancel") }
+        }
     )
 }
 
@@ -322,7 +353,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
  * @param outline null while it is still loading
  * @param annotations null while still loading
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PdfContentsSheet(
     outline: List<PdfOutlineItem>?,
@@ -332,124 +363,225 @@ fun PdfContentsSheet(
     onRemoveBookmark: (pageIndex: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        LazyColumn(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            item { SectionTitle("Contents") }
+    BottomSheetDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
+        ) {
+            item {
+                SheetTitle(
+                    text = "Contents & Bookmarks",
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                )
+            }
+
+            item { SectionTitle("Contents", Icons.Rounded.FormatListBulleted) }
             when {
                 outline == null -> item { SectionNote("Loading…") }
                 outline.isEmpty() -> item { SectionNote("This PDF has no table of contents.") }
-                else -> items(outline) { entry ->
-                    Row(
+                else -> itemsIndexed(outline) { index, entry ->
+                    val shape = segmentedCardShape(index, outline.size)
+                    val interactionSource = remember { MutableInteractionSource() }
+                    Surface(
+                        shape = shape,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = entry.pageIndex >= 0) { onJump(entry.pageIndex) }
-                            .padding(start = (24 + entry.level.coerceAtMost(6) * 16).dp, end = 24.dp, top = 10.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .pressMorphClip(interactionSource, shape)
+                            .clickable(
+                                enabled = entry.pageIndex >= 0,
+                                interactionSource = interactionSource,
+                                indication = ripple()
+                            ) { onJump(entry.pageIndex) }
                     ) {
-                        Text(
-                            entry.title,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (entry.level == 0) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(end = 12.dp)
-                        )
-                        if (entry.pageIndex >= 0) {
-                            Text(
-                                "${entry.pageIndex + 1}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-
-            item { SectionTitle("Bookmarks") }
-            if (bookmarkedPages.isEmpty()) {
-                item { SectionNote("No bookmarks yet. Use Bookmark Page in the menu to add one.") }
-            } else {
-                items(bookmarkedPages) { page ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onJump(page) }
-                            .padding(start = 24.dp, end = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Page ${page + 1}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { onRemoveBookmark(page) }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Remove bookmark")
-                        }
-                    }
-                }
-            }
-
-            item { SectionTitle("Annotations") }
-            when {
-                annotations == null -> item { SectionNote("Loading…") }
-                annotations.isEmpty() -> item { SectionNote("No annotations yet.") }
-                else -> items(annotations) { entry ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = entry.pageIndex >= 0) { onJump(entry.pageIndex) }
-                            .padding(horizontal = 24.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(entry.colorArgb?.let { Color(it) } ?: MaterialTheme.colorScheme.secondary)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
+                                .fillMaxWidth()
+                                .padding(
+                                    start = (16 + entry.level.coerceAtMost(6) * 14).dp,
+                                    end = 16.dp,
+                                    top = 12.dp,
+                                    bottom = 12.dp
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = entry.typeLabel,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
+                                entry.title,
+                                style = if (entry.level == 0) {
+                                    MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+                                } else {
+                                    MaterialTheme.typography.bodyMedium
+                                },
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(end = 12.dp)
                             )
-                            if (entry.previewText.isNotBlank()) {
+                            if (entry.pageIndex >= 0) {
                                 Text(
-                                    text = entry.previewText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    "${entry.pageIndex + 1}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
-                        if (entry.pageIndex >= 0) {
-                            Text(
-                                text = "${entry.pageIndex + 1}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                }
+            }
+
+            item { SectionTitle("Bookmarks", Icons.Rounded.Bookmarks) }
+            if (bookmarkedPages.isEmpty()) {
+                item { SectionNote("No bookmarks yet. Use Bookmark Page in the menu to add one.") }
+            } else {
+                itemsIndexed(bookmarkedPages) { index, page ->
+                    val shape = segmentedCardShape(index, bookmarkedPages.size)
+                    val interactionSource = remember { MutableInteractionSource() }
+                    Surface(
+                        shape = shape,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pressMorphClip(interactionSource, shape)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = ripple()
+                            ) { onJump(page) }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bookmark,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
+                            Text(
+                                "Page ${page + 1}",
+                                style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = { onRemoveBookmark(page) },
+                                shapes = IconButtonDefaults.shapes()
+                            ) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Remove bookmark")
+                            }
                         }
                     }
                 }
             }
+
+            item { SectionTitle("Annotations", Icons.Rounded.EditNote) }
+            when {
+                annotations == null -> item { SectionNote("Loading…") }
+                annotations.isEmpty() -> item { SectionNote("No annotations yet.") }
+                else -> itemsIndexed(annotations) { index, entry ->
+                    val shape = segmentedCardShape(index, annotations.size)
+                    val interactionSource = remember { MutableInteractionSource() }
+                    Surface(
+                        shape = shape,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pressMorphClip(interactionSource, shape)
+                            .clickable(
+                                enabled = entry.pageIndex >= 0,
+                                interactionSource = interactionSource,
+                                indication = ripple()
+                            ) { onJump(entry.pageIndex) }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(entry.colorArgb?.let { Color(it) } ?: MaterialTheme.colorScheme.secondary)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = entry.typeLabel,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (entry.previewText.isNotBlank()) {
+                                    Text(
+                                        text = entry.previewText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            if (entry.pageIndex >= 0) {
+                                Text(
+                                    text = "${entry.pageIndex + 1}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { Spacer(Modifier.height(8.dp)) }
         }
     }
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 6.dp)
-    )
+private fun SectionTitle(text: String, icon: ImageVector) {
+    Row(
+        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
 }
 
 @Composable
 private fun SectionNote(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-    )
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+        )
+    }
 }

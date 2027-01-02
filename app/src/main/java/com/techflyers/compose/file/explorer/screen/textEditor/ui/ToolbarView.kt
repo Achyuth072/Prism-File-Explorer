@@ -13,7 +13,7 @@ import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.SaveAs
@@ -135,7 +135,10 @@ fun ToolbarView(codeEditor: CodeEditor, onBackPressedDispatcher: OnBackPressedDi
         }
 
         IconButton(onClick = { showOptionsMenu = !showOptionsMenu }) {
-            Icon(imageVector = Icons.Rounded.Menu, contentDescription = null)
+            Icon(
+                imageVector = Icons.Rounded.MoreVert,
+                contentDescription = stringResource(R.string.more_options)
+            )
             OptionsMenu(showOptionsMenu, codeEditor) { showOptionsMenu = false }
         }
     }

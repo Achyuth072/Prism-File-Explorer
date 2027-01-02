@@ -1,5 +1,7 @@
 package com.techflyers.compose.file.explorer.screen.viewer.image.ui
 
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSlider
+
 import com.techflyers.compose.file.explorer.BuildConfig
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -72,7 +74,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -150,7 +152,7 @@ data class DrawPathFraction(
     val isEraser: Boolean = false
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ImageEditorScreen(
     originalBitmap: Bitmap,
@@ -477,9 +479,8 @@ fun ImageEditorScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        CircularProgressIndicator(
+                        LoadingIndicator(
                             modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
                             color = colorScheme.primary
                         )
                         Text(
@@ -1480,7 +1481,7 @@ fun AdjustToolOptions(
 fun AdjustmentRow(label: String, value: Float, valueRange: ClosedFloatingPointRange<Float>, onValueChange: (Float) -> Unit) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.width(80.dp), fontWeight = FontWeight.Medium)
-        Slider(value=value, onValueChange=onValueChange, valueRange=valueRange, modifier=Modifier.weight(1f),
+        ExpressiveSlider(value=value, onValueChange=onValueChange, valueRange=valueRange, modifier=Modifier.weight(1f),
                colors = SliderDefaults.colors(thumbColor=colorScheme.primary, activeTrackColor=colorScheme.primary))
         Spacer(Modifier.width(8.dp))
         Text(String.format("%.1f", value), color=Color.LightGray, fontSize=12.sp, modifier=Modifier.width(36.dp), textAlign=TextAlign.End)
@@ -1592,7 +1593,7 @@ fun DrawToolOptions(
             // Size + apply row
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Size", color=Color.White, fontSize=12.sp, modifier=Modifier.width(36.dp))
-                Slider(value=brushSize, onValueChange=onSizeChange, valueRange=2f..80f, modifier=Modifier.weight(1f),
+                ExpressiveSlider(value=brushSize, onValueChange=onSizeChange, valueRange=2f..80f, modifier=Modifier.weight(1f),
                        colors=SliderDefaults.colors(thumbColor=colorScheme.primary, activeTrackColor=colorScheme.primary))
                 Spacer(Modifier.width(4.dp))
                 IconButton(onClick=onUndoPath, enabled=hasPaths) { Icon(Icons.AutoMirrored.Filled.Undo, "Undo", tint=if (hasPaths) Color.White else Color.Gray) }

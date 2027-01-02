@@ -66,7 +66,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoFixHigh
-import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Card
@@ -89,6 +89,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
+import com.techflyers.compose.file.explorer.common.ui.LocalBlurEnabled
+import com.techflyers.compose.file.explorer.common.ui.progressiveEdgeBlur
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
 import com.techflyers.compose.file.explorer.common.emptyString
 import com.techflyers.compose.file.explorer.common.isValidAsFileName
@@ -122,10 +124,10 @@ import androidx.compose.material.icons.filled.WidthFull
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -678,7 +680,14 @@ fun ImageViewerScreen(instance: ImageViewerInstance) {
         // even when fully zoomed out, which permanently locked swipe (telephoto #152).
         HorizontalPager(
             state = pagerState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .progressiveEdgeBlur(
+                    maxRadius = 16.dp,
+                    topEdgeFraction = 0.14f,
+                    bottomEdgeFraction = 0.16f,
+                    enabled = showControls && LocalBlurEnabled.current,
+                ),
             userScrollEnabled = true,
             beyondViewportPageCount = prefs.viewerOffscreenPages.coerceIn(1, 3),
             key = { page -> page }
@@ -2366,14 +2375,13 @@ private fun ImageInspectorPanel(
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LoadingState(text: String = stringResource(R.string.loading_image)) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(48.dp),
-                color = MaterialTheme.colorScheme.primary,
-                strokeWidth = 4.dp
+            ContainedLoadingIndicator(
+                modifier = Modifier.size(48.dp)
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
@@ -2402,7 +2410,10 @@ private fun BottomControls(
     var selectedContentScale by remember { mutableStateOf(contentScales[0]) }
 
     Row(
-        modifier = modifier.fillMaxWidth().navigationBarsPadding().padding(24.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(24.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -2637,22 +2648,25 @@ private fun DynamicImageViewerTopBar(
                     Box {
                         IconButton(onClick = { menuExpanded = true }) {
                             Icon(
-                                imageVector = Icons.Rounded.Menu,
-                                contentDescription = stringResource(R.string.options),
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = stringResource(R.string.more_options),
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        DropdownMenu(
+                        SegmentedDropdownMenu(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false }
                         ) {
-                            overflowActions.forEach { action ->
+                            overflowActions.forEachIndexed { index, action ->
                                 val itemTint = when {
                                     action.isDestructive -> MaterialTheme.colorScheme.error
                                     action.tint != null -> action.tint
                                     else -> MaterialTheme.colorScheme.onSurface
                                 }
-                                DropdownMenuItem(
+                                SegmentedDropdownMenuItem(
+                                    index = index,
+                                    count = overflowActions.size,
+                                    contentColor = if (action.isDestructive) MaterialTheme.colorScheme.error else null,
                                     leadingIcon = {
                                         Icon(
                                             imageVector = action.icon,
@@ -2664,12 +2678,7 @@ private fun DynamicImageViewerTopBar(
                                     text = {
                                         Text(
                                             text = action.label,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = if (action.isDestructive) {
-                                                MaterialTheme.colorScheme.error
-                                            } else {
-                                                Color.Unspecified
-                                            }
+                                            style = MaterialTheme.typography.bodyMedium
                                         )
                                     },
                                     trailingIcon = action.badgeText?.let { badge ->

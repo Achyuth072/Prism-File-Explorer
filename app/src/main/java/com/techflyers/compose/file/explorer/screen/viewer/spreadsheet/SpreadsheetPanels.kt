@@ -63,9 +63,9 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
 import androidx.compose.material3.Checkbox
 import com.techflyers.compose.file.explorer.utils.xlsx.XlsxSheet
 import com.techflyers.compose.file.explorer.utils.xlsx.XlsxRefs
@@ -129,7 +129,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.techflyers.compose.file.explorer.common.ui.PrismHaptics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -472,7 +472,7 @@ private fun ToolButton(
             .size(38.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(enabled = enabled) {
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                haptics.performHapticFeedback(PrismHaptics.tick)
                 onClick()
             },
         shape = RoundedCornerShape(10.dp),
@@ -777,7 +777,7 @@ fun ExcelColorPicker(
                     .height(44.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        haptics.performHapticFeedback(PrismHaptics.tick)
                         onClear()
                     },
                 shape = RoundedCornerShape(12.dp),
@@ -1237,13 +1237,16 @@ fun SpreadsheetFilterDialog(
                             Spacer(Modifier.weight(1f))
                             Icon(Icons.Rounded.ExpandMore, contentDescription = null)
                         }
-                        DropdownMenu(
+                        SegmentedDropdownMenu(
                             expanded = colDropdownExpanded,
                             onDismissRequest = { colDropdownExpanded = false }
                         ) {
                             columnOptions.forEachIndexed { idx, label ->
-                                DropdownMenuItem(
+                                SegmentedDropdownMenuItem(
                                     text = { Text(label) },
+                                    index = idx,
+                                    count = columnOptions.size,
+                                    selected = idx == selectedCol,
                                     onClick = {
                                         selectedCol = idx
                                         colDropdownExpanded = false

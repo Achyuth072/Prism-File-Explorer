@@ -1,15 +1,18 @@
 package com.techflyers.compose.file.explorer.screen.viewer.text.ui
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.automirrored.rounded.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.rounded.FormatIndentIncrease
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.WrapText
 import androidx.compose.material.icons.rounded.AirlineStops
 import androidx.compose.material.icons.rounded.AutoFixHigh
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Code
-import com.techflyers.compose.file.explorer.screen.textEditor.ui.executePrettyPrintOrPrompt
 import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RemoveRedEye
@@ -21,14 +24,23 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
 import com.techflyers.compose.file.explorer.R
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
+import com.techflyers.compose.file.explorer.screen.textEditor.ui.executePrettyPrintOrPrompt
 import com.techflyers.compose.file.explorer.screen.viewer.text.TextViewerInstance
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.component.Magnifier
-import me.saket.cascade.CascadeDropdownMenu
+
+private enum class TextViewerMenuPage { ROOT, THEME, PREFERENCES }
 
 @Composable
 fun OptionsMenu(
@@ -38,105 +50,146 @@ fun OptionsMenu(
     onDismissRequest: () -> Unit
 ) {
     val preferences = globalClass.preferencesManager
+    var page by remember(expanded) { mutableStateOf(TextViewerMenuPage.ROOT) }
 
-    CascadeDropdownMenu(
+    SegmentedDropdownMenu(
         expanded = expanded,
         onDismissRequest = { onDismissRequest() },
-        fixedWidth = 250.dp
+        modifier = Modifier.widthIn(min = 240.dp)
     ) {
-        androidx.compose.material3.DropdownMenuItem(
-            text = { Text(text = stringResource(id = R.string.search)) },
-            onClick = {
-                textViewerInstance.toggleSearchPanel(codeEditor = codeEditor)
-                onDismissRequest()
-            },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) }
-        )
-
-        if (textViewerInstance.canFormatFile) {
-            androidx.compose.material3.DropdownMenuItem(
-                text = { Text(text = stringResource(R.string.format)) },
-                onClick = {
-                    executePrettyPrintOrPrompt(
-                        codeEditor = codeEditor,
-                        isReadOnly = preferences.readOnly,
-                        onPromptUnlock = { textViewerInstance.showPrettyPrintUnlockDialog = true },
-                        onDismissMenu = onDismissRequest
-                    )
-                },
-                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.FormatAlignLeft, null) }
-            )
-        }
-
-        androidx.compose.material3.DropdownMenuItem(
-            text = { Text(text = stringResource(R.string.auto_detect_language)) },
-            onClick = {
-                textViewerInstance.autoDetectLanguageForEditor(codeEditor)
-                onDismissRequest()
-            },
-            leadingIcon = { Icon(Icons.Rounded.AutoFixHigh, null) }
-        )
-
-        androidx.compose.material3.DropdownMenuItem(
-            text = { Text(text = stringResource(R.string.select_language)) },
-            onClick = {
-                textViewerInstance.showLanguageSelectorDialog = true
-                onDismissRequest()
-            },
-            leadingIcon = { Icon(Icons.Rounded.Code, null) }
-        )
-
-        androidx.compose.material3.DropdownMenuItem(
-            text = { Text(text = stringResource(R.string.word_wrap)) },
-            onClick = {
-                preferences.wordWrap = (!preferences.wordWrap).also { newValue ->
-                    codeEditor.isWordwrap = newValue
-                    onDismissRequest()
-                }
-            },
-            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.WrapText, null) },
-            trailingIcon = {
-                Checkbox(preferences.wordWrap, {
-                    preferences.wordWrap = (!preferences.wordWrap).also { newValue ->
-                        codeEditor.isWordwrap = newValue
-                        onDismissRequest()
-                    }
-                })
+        when (page) {
+            TextViewerMenuPage.ROOT -> {
+                val mainItems = listOfNotNull<@Composable (Int, Int) -> Unit>(
+                    { i, c ->
+                        SegmentedDropdownMenuItem(
+                            text = { Text(text = stringResource(id = R.string.search)) },
+                            index = i, count = c,
+                            onClick = {
+                                textViewerInstance.toggleSearchPanel(codeEditor = codeEditor)
+                                onDismissRequest()
+                            },
+                            leadingIcon = { Icon(Icons.Rounded.Search, null) }
+                        )
+                    },
+                    if (textViewerInstance.canFormatFile) {
+                        { i, c ->
+                            SegmentedDropdownMenuItem(
+                                text = { Text(text = stringResource(id = R.string.format)) },
+                                index = i, count = c,
+                                onClick = {
+                                    executePrettyPrintOrPrompt(
+                                        codeEditor = codeEditor,
+                                        isReadOnly = preferences.readOnly,
+                                        onPromptUnlock = { textViewerInstance.showPrettyPrintUnlockDialog = true },
+                                        onDismissMenu = onDismissRequest
+                                    )
+                                },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.FormatAlignLeft, null) }
+                            )
+                        }
+                    } else null,
+                    { i, c ->
+                        SegmentedDropdownMenuItem(
+                            text = { Text(text = stringResource(R.string.auto_detect_language)) },
+                            index = i, count = c,
+                            onClick = {
+                                textViewerInstance.autoDetectLanguageForEditor(codeEditor)
+                                onDismissRequest()
+                            },
+                            leadingIcon = { Icon(Icons.Rounded.AutoFixHigh, null) }
+                        )
+                    },
+                    { i, c ->
+                        SegmentedDropdownMenuItem(
+                            text = { Text(text = stringResource(R.string.select_language)) },
+                            index = i, count = c,
+                            onClick = {
+                                textViewerInstance.showLanguageSelectorDialog = true
+                                onDismissRequest()
+                            },
+                            leadingIcon = { Icon(Icons.Rounded.Code, null) }
+                        )
+                    },
+                    { i, c ->
+                        SegmentedDropdownMenuItem(
+                            text = { Text(text = stringResource(R.string.word_wrap)) },
+                            index = i, count = c,
+                            onClick = {
+                                preferences.wordWrap = (!preferences.wordWrap).also { newValue ->
+                                    codeEditor.isWordwrap = newValue
+                                    onDismissRequest()
+                                }
+                            },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.WrapText, null) },
+                            trailingIcon = {
+                                Checkbox(preferences.wordWrap, {
+                                    preferences.wordWrap = (!preferences.wordWrap).also { newValue ->
+                                        codeEditor.isWordwrap = newValue
+                                        onDismissRequest()
+                                    }
+                                })
+                            }
+                        )
+                    },
+                    { i, c ->
+                        SegmentedDropdownMenuItem(
+                            text = { Text(text = stringResource(R.string.read_only)) },
+                            index = i, count = c,
+                            onClick = {
+                                preferences.readOnly = (!preferences.readOnly).also { newValue ->
+                                    codeEditor.editable = !newValue
+                                    onDismissRequest()
+                                }
+                            },
+                            leadingIcon = { Icon(Icons.Rounded.RemoveRedEye, null) },
+                            trailingIcon = {
+                                Checkbox(preferences.readOnly, {
+                                    preferences.readOnly = (!preferences.readOnly).also { newValue ->
+                                        codeEditor.editable = !newValue
+                                        onDismissRequest()
+                                    }
+                                })
+                            }
+                        )
+                    },
+                    { i, c ->
+                        SegmentedDropdownMenuItem(
+                            text = { Text(text = stringResource(R.string.jump_to_line)) },
+                            index = i, count = c,
+                            onClick = {
+                                textViewerInstance.showJumpToPositionDialog = true
+                                onDismissRequest()
+                            },
+                            leadingIcon = { Icon(Icons.Rounded.AirlineStops, null) }
+                        )
+                    },
+                )
+                mainItems.forEachIndexed { idx, render -> render(idx, mainItems.size) }
+                Spacer(modifier = Modifier.height(6.dp))
+                SegmentedDropdownMenuItem(
+                    text = { Text(text = stringResource(R.string.editor_theme)) },
+                    index = 0, count = 2,
+                    leadingIcon = { Icon(Icons.Rounded.Palette, null) },
+                    trailingIcon = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+                    onClick = { page = TextViewerMenuPage.THEME }
+                )
+                SegmentedDropdownMenuItem(
+                    text = { Text(text = stringResource(R.string.preferences)) },
+                    index = 1, count = 2,
+                    leadingIcon = { Icon(Icons.Rounded.Settings, null) },
+                    trailingIcon = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+                    onClick = { page = TextViewerMenuPage.PREFERENCES }
+                )
             }
-        )
 
-        androidx.compose.material3.DropdownMenuItem(
-            text = { Text(text = stringResource(R.string.read_only)) },
-            onClick = {
-                preferences.readOnly = (!preferences.readOnly).also { newValue ->
-                    codeEditor.editable = !newValue
-                    onDismissRequest()
-                }
-            },
-            leadingIcon = { Icon(Icons.Rounded.RemoveRedEye, null) },
-            trailingIcon = {
-                Checkbox(preferences.readOnly, {
-                    preferences.readOnly = (!preferences.readOnly).also { newValue ->
-                        codeEditor.editable = !newValue
-                        onDismissRequest()
-                    }
-                })
-            }
-        )
-
-        androidx.compose.material3.DropdownMenuItem(
-            text = { Text(text = stringResource(R.string.jump_to_line)) },
-            onClick = {
-                textViewerInstance.showJumpToPositionDialog = true
-                onDismissRequest()
-            },
-            leadingIcon = { Icon(Icons.Rounded.AirlineStops, null) }
-        )
-
-        DropdownMenuItem(
-            text = { Text(text = stringResource(R.string.editor_theme)) },
-            leadingIcon = { Icon(Icons.Rounded.Palette, null) },
-            children = {
+            TextViewerMenuPage.THEME -> {
+                SegmentedDropdownMenuItem(
+                    text = { Text(text = stringResource(R.string.editor_theme)) },
+                    index = 0, count = 1,
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.ArrowBack, null) },
+                    onClick = { page = TextViewerMenuPage.ROOT }
+                )
+                Spacer(modifier = Modifier.height(6.dp))
                 val themeKeys = listOf(
                     "auto" to R.string.theme_auto,
                     "darcula" to R.string.theme_darcula,
@@ -145,30 +198,31 @@ fun OptionsMenu(
                     "light" to R.string.theme_textmate_light,
                     "black_darcula" to R.string.theme_amoled_black
                 )
-                themeKeys.forEach { (key, strRes) ->
-                    androidx.compose.material3.DropdownMenuItem(
+                themeKeys.forEachIndexed { idx, (key, strRes) ->
+                    SegmentedDropdownMenuItem(
                         text = { Text(text = stringResource(strRes)) },
+                        index = idx, count = themeKeys.size,
+                        selected = preferences.textEditorTheme == key,
                         onClick = {
                             preferences.textEditorTheme = key
                             textViewerInstance.resetColorScheme(codeEditor, true)
                             onDismissRequest()
-                        },
-                        trailingIcon = {
-                            if (preferences.textEditorTheme == key) {
-                                Icon(Icons.Rounded.Check, null)
-                            }
                         }
                     )
                 }
             }
-        )
 
-        DropdownMenuItem(
-            text = { Text(text = stringResource(R.string.preferences)) },
-            leadingIcon = { Icon(Icons.Rounded.Settings, null) },
-            children = {
-                androidx.compose.material3.DropdownMenuItem(
+            TextViewerMenuPage.PREFERENCES -> {
+                SegmentedDropdownMenuItem(
+                    text = { Text(text = stringResource(R.string.preferences)) },
+                    index = 0, count = 1,
+                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.ArrowBack, null) },
+                    onClick = { page = TextViewerMenuPage.ROOT }
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                SegmentedDropdownMenuItem(
                     text = { Text(text = stringResource(R.string.use_icu_selection)) },
+                    index = 0, count = 7,
                     onClick = {
                         preferences.useICULibToSelectWords =
                             (!preferences.useICULibToSelectWords).also { newValue ->
@@ -188,9 +242,9 @@ fun OptionsMenu(
                         )
                     }
                 )
-
-                androidx.compose.material3.DropdownMenuItem(
+                SegmentedDropdownMenuItem(
                     text = { Text(text = stringResource(R.string.pin_numbers_line)) },
+                    index = 1, count = 7,
                     onClick = {
                         preferences.pinLineNumber =
                             (!preferences.pinLineNumber).also { newValue ->
@@ -210,9 +264,9 @@ fun OptionsMenu(
                         )
                     }
                 )
-
-                androidx.compose.material3.DropdownMenuItem(
+                SegmentedDropdownMenuItem(
                     text = { Text(text = stringResource(R.string.auto_symbol_pair)) },
+                    index = 2, count = 7,
                     onClick = {
                         preferences.symbolPairAutoCompletion =
                             (!preferences.symbolPairAutoCompletion).also { newValue ->
@@ -232,9 +286,9 @@ fun OptionsMenu(
                         )
                     }
                 )
-
-                androidx.compose.material3.DropdownMenuItem(
+                SegmentedDropdownMenuItem(
                     text = { Text(text = stringResource(R.string.delete_empty_lines)) },
+                    index = 3, count = 7,
                     onClick = {
                         preferences.deleteEmptyLineFast =
                             (!preferences.deleteEmptyLineFast).also { newValue ->
@@ -254,9 +308,9 @@ fun OptionsMenu(
                         )
                     }
                 )
-
-                androidx.compose.material3.DropdownMenuItem(
+                SegmentedDropdownMenuItem(
                     text = { Text(text = stringResource(R.string.delete_tabs)) },
+                    index = 4, count = 7,
                     onClick = {
                         preferences.deleteMultiSpaces =
                             (!preferences.deleteMultiSpaces).also { newValue ->
@@ -276,9 +330,9 @@ fun OptionsMenu(
                         )
                     }
                 )
-
-                androidx.compose.material3.DropdownMenuItem(
+                SegmentedDropdownMenuItem(
                     text = { Text(text = stringResource(R.string.auto_indentation)) },
+                    index = 5, count = 7,
                     onClick = {
                         preferences.autoIndent = (!preferences.autoIndent).also { newValue ->
                             codeEditor.props.autoIndent = newValue
@@ -297,9 +351,9 @@ fun OptionsMenu(
                         )
                     }
                 )
-
-                androidx.compose.material3.DropdownMenuItem(
+                SegmentedDropdownMenuItem(
                     text = { Text(text = stringResource(R.string.magnifier)) },
+                    index = 6, count = 7,
                     onClick = {
                         preferences.enableMagnifier =
                             (!preferences.enableMagnifier).also { newValue ->
@@ -322,6 +376,6 @@ fun OptionsMenu(
                     }
                 )
             }
-        )
+        }
     }
 }

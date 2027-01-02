@@ -62,10 +62,11 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -96,7 +97,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.techflyers.compose.file.explorer.common.ui.PrismHaptics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -123,7 +124,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SpreadsheetViewerScreen(
     instance: SpreadsheetViewerInstance,
@@ -420,7 +421,7 @@ fun SpreadsheetViewerScreen(
         viewModel.save(context, null) { res ->
             when (res) {
                 is SpreadsheetViewModel.SaveResult.Saved -> {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    haptics.performHapticFeedback(PrismHaptics.confirm)
                     Toast.makeText(context, R.string.sheet_saved, Toast.LENGTH_SHORT).show()
                     if (exitAfterSave) onBackPress()
                 }
@@ -641,7 +642,7 @@ fun SpreadsheetViewerScreen(
                             enabled = !uiState.saving
                         ) {
                             if (uiState.saving) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                LoadingIndicator(modifier = Modifier.size(20.dp))
                             } else {
                                 Icon(
                                     imageVector = Icons.Rounded.Save,
@@ -681,12 +682,15 @@ fun SpreadsheetViewerScreen(
                         IconButton(onClick = { showOverflowMenu = true }) {
                             Icon(Icons.Rounded.MoreVert, contentDescription = "More options")
                         }
-                        DropdownMenu(
+                        SegmentedDropdownMenu(
                             expanded = showOverflowMenu,
                             onDismissRequest = { showOverflowMenu = false }
                         ) {
-                            DropdownMenuItem(
+                            val totalItems = if (uiState.editable) 6 else 5
+                            var nextIdx = 0
+                            SegmentedDropdownMenuItem(
                                 text = { Text(stringResource(R.string.share)) },
+                                index = nextIdx++, count = totalItems,
                                 leadingIcon = { Icon(Icons.Rounded.Share, contentDescription = null) },
                                 onClick = {
                                     showOverflowMenu = false
@@ -697,8 +701,9 @@ fun SpreadsheetViewerScreen(
                             )
 
                             if (uiState.editable) {
-                                DropdownMenuItem(
+                                SegmentedDropdownMenuItem(
                                     text = { Text(stringResource(R.string.sheet_save_as)) },
+                                    index = nextIdx++, count = totalItems,
                                     leadingIcon = { Icon(Icons.Rounded.SaveAs, contentDescription = null) },
                                     onClick = {
                                         showOverflowMenu = false
@@ -707,8 +712,9 @@ fun SpreadsheetViewerScreen(
                                 )
                             }
 
-                            DropdownMenuItem(
+                            SegmentedDropdownMenuItem(
                                 text = { Text("Export to PDF") },
+                                index = nextIdx++, count = totalItems,
                                 leadingIcon = { Icon(Icons.Rounded.PictureAsPdf, contentDescription = null) },
                                 onClick = {
                                     showOverflowMenu = false
@@ -723,8 +729,9 @@ fun SpreadsheetViewerScreen(
                                 }
                             )
 
-                            DropdownMenuItem(
+                            SegmentedDropdownMenuItem(
                                 text = { Text("Print") },
+                                index = nextIdx++, count = totalItems,
                                 leadingIcon = { Icon(Icons.Rounded.Print, contentDescription = null) },
                                 onClick = {
                                     showOverflowMenu = false
@@ -775,8 +782,9 @@ fun SpreadsheetViewerScreen(
                                 }
                             )
 
-                            DropdownMenuItem(
+                            SegmentedDropdownMenuItem(
                                 text = { Text(stringResource(R.string.extended_metadata)) },
+                                index = nextIdx++, count = totalItems,
                                 leadingIcon = { Icon(Icons.Rounded.Info, contentDescription = null) },
                                 onClick = {
                                     showOverflowMenu = false
@@ -784,8 +792,9 @@ fun SpreadsheetViewerScreen(
                                 }
                             )
 
-                            DropdownMenuItem(
+                            SegmentedDropdownMenuItem(
                                 text = { Text("Open with…") },
+                                index = nextIdx, count = totalItems,
                                 leadingIcon = { Icon(Icons.Rounded.OpenWith, contentDescription = null) },
                                 onClick = {
                                     showOverflowMenu = false
@@ -831,7 +840,7 @@ fun SpreadsheetViewerScreen(
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        CircularProgressIndicator()
+                        ContainedLoadingIndicator()
                         Spacer(Modifier.height(16.dp))
                         Text(
                             text = "Loading spreadsheet…",
@@ -897,7 +906,7 @@ fun SpreadsheetViewerScreen(
                                 if (v != null && wb != null) {
                                     val items = wb.listItems(v, currentSheet)
                                     if (items.isNotEmpty()) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                        haptics.performHapticFeedback(PrismHaptics.click)
                                         dropdownState = DropdownState(r, c, anchorInRoot, items, v.strict)
                                     }
                                 }

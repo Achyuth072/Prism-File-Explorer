@@ -41,10 +41,10 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.HorizontalDivider
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -84,6 +84,7 @@ data class PageItem(
     val id: String = java.util.UUID.randomUUID().toString()
 )
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OrganizePagesDialog(
     visible: Boolean,
@@ -250,49 +251,61 @@ fun OrganizePagesDialog(
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            DropdownMenu(
+                            SegmentedDropdownMenu(
                                 expanded = showSortMenu,
                                 onDismissRequest = { showSortMenu = false }
                             ) {
-                                DropdownMenuItem(
+                                SegmentedDropdownMenuItem(
                                     text = { Text("Reverse Order") },
+                                    index = 0,
+                                    count = 6,
                                     onClick = {
                                         pageList = pageList.reversed()
                                         showSortMenu = false
                                     }
                                 )
-                                DropdownMenuItem(
+                                SegmentedDropdownMenuItem(
                                     text = { Text("Sort Ascending (1..N)") },
+                                    index = 1,
+                                    count = 6,
                                     onClick = {
                                         pageList = pageList.sortedBy { it.originalIndex }
                                         showSortMenu = false
                                     }
                                 )
-                                DropdownMenuItem(
+                                SegmentedDropdownMenuItem(
                                     text = { Text("Sort Descending (N..1)") },
+                                    index = 2,
+                                    count = 6,
                                     onClick = {
                                         pageList = pageList.sortedByDescending { it.originalIndex }
                                         showSortMenu = false
                                     }
                                 )
-                                DropdownMenuItem(
+                                SegmentedDropdownMenuItem(
                                     text = { Text("Odd Pages First") },
+                                    index = 3,
+                                    count = 6,
                                     onClick = {
                                         pageList = pageList.filter { (it.originalIndex + 1) % 2 != 0 } +
                                                 pageList.filter { (it.originalIndex + 1) % 2 == 0 }
                                         showSortMenu = false
                                     }
                                 )
-                                DropdownMenuItem(
+                                SegmentedDropdownMenuItem(
                                     text = { Text("Even Pages First") },
+                                    index = 4,
+                                    count = 6,
                                     onClick = {
                                         pageList = pageList.filter { (it.originalIndex + 1) % 2 == 0 } +
                                                 pageList.filter { (it.originalIndex + 1) % 2 != 0 }
                                         showSortMenu = false
                                     }
                                 )
-                                DropdownMenuItem(
+                                SegmentedDropdownMenuItem(
                                     text = { Text("Reset Original Order") },
+                                    index = 5,
+                                    count = 6,
                                     onClick = {
                                         pageList = originalPageList
                                         showSortMenu = false
@@ -325,7 +338,7 @@ fun OrganizePagesDialog(
                             .height(200.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                        LoadingIndicator(modifier = Modifier.size(36.dp))
                     }
                 } else if (pageList.isEmpty()) {
                     Text(
@@ -396,7 +409,7 @@ fun OrganizePagesDialog(
                                                     contentScale = ContentScale.Fit
                                                 )
                                             } else {
-                                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                                LoadingIndicator(modifier = Modifier.size(20.dp))
                                             }
                                         }
 
@@ -540,7 +553,7 @@ fun OrganizePagesDialog(
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         if (isApplying) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                            LoadingIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary)
                             Spacer(Modifier.width(8.dp))
                         }
                         Text("Apply")

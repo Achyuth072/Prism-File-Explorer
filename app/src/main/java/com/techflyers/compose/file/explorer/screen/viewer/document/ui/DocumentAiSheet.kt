@@ -7,10 +7,14 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,27 +36,28 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.SmartToy
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,10 +69,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.techflyers.compose.file.explorer.common.ui.BottomSheetDialog
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.SheetTitle
+import com.techflyers.compose.file.explorer.common.ui.pressMorphClip
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import java.net.URLEncoder
 
 private data class PromptPreset(
@@ -83,13 +92,57 @@ private val PRESETS = listOf(
     PromptPreset("Proofread", "Review and proofread this text for grammar, clarity, and tone improvements:")
 )
 
+private data class AiDestination(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val badgeColor: Color,
+    val serviceName: String,
+    val urlTemplate: (String) -> String
+)
+
+private val AI_DESTINATIONS = listOf(
+    AiDestination(
+        title = "Ask ChatGPT",
+        subtitle = "OpenAI • chatgpt.com",
+        icon = Icons.Rounded.SmartToy,
+        badgeColor = Color(0xFF10A37F),
+        serviceName = "ChatGPT",
+        urlTemplate = { q -> "https://chatgpt.com/?q=$q" }
+    ),
+    AiDestination(
+        title = "Ask Grok",
+        subtitle = "xAI • x.com/i/grok",
+        icon = Icons.Rounded.Psychology,
+        badgeColor = Color(0xFF1D9BF0),
+        serviceName = "Grok",
+        urlTemplate = { q -> "https://x.com/i/grok?text=$q" }
+    ),
+    AiDestination(
+        title = "Ask Google Gemini",
+        subtitle = "Google • gemini.google.com",
+        icon = Icons.Rounded.Lightbulb,
+        badgeColor = Color(0xFF1A73E8),
+        serviceName = "Google Gemini",
+        urlTemplate = { q -> "https://gemini.google.com/app?text=$q" }
+    ),
+    AiDestination(
+        title = "Ask Claude",
+        subtitle = "Anthropic • claude.ai",
+        icon = Icons.Rounded.Language,
+        badgeColor = Color(0xFFD97706),
+        serviceName = "Claude",
+        urlTemplate = { q -> "https://claude.ai/new?q=$q" }
+    )
+)
+
 /**
- * Modern ClearPDF-style Ask AI launcher sheet.
+ * Modern M3 Expressive Ask AI launcher sheet.
  *
  * Quickly formats prompts + document or selected text, copies to clipboard,
  * and launches ChatGPT, Grok, Claude, or Google Gemini.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DocumentAiSheet(
     visible: Boolean,
@@ -102,7 +155,6 @@ fun DocumentAiSheet(
     if (!visible) return
 
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val targetContent = remember(selectedText, fullText) {
         if (!selectedText.isNullOrBlank()) selectedText.trim() else fullText.trim()
@@ -124,14 +176,12 @@ fun DocumentAiSheet(
             }
         }
 
-        // 1. Copy full prompt & document text to clipboard
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         val clip = ClipData.newPlainText("AI Prompt ($documentTitle)", combinedText)
         clipboard?.setPrimaryClip(clip)
 
         Toast.makeText(context, "Prompt copied! Opening $serviceName…", Toast.LENGTH_SHORT).show()
 
-        // 2. Launch web or native app
         runCatching {
             val encodedQuery = URLEncoder.encode(userPrompt.trim(), "UTF-8")
             val targetUrl = urlTemplate(encodedQuery)
@@ -144,12 +194,9 @@ fun DocumentAiSheet(
         }
     }
 
-    ModalBottomSheet(
+    BottomSheetDialog(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 8.dp
     ) {
         Column(
             modifier = Modifier
@@ -157,7 +204,7 @@ fun DocumentAiSheet(
                 .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Header
@@ -167,32 +214,29 @@ fun DocumentAiSheet(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
+                            .size(44.dp)
+                            .clip(MaterialTheme.shapes.medium)
                             .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(22.dp)
                         )
                     }
-                    Column {
-                        Text(
-                            text = "Ask AI",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                    Column(modifier = Modifier.weight(1f)) {
+                        SheetTitle(text = "Ask AI")
                         Text(
                             text = if (isSelection) "Using selected text (${targetContent.length} chars)" else documentTitle,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -200,27 +244,37 @@ fun DocumentAiSheet(
                     }
                 }
 
-                IconButton(
+                Spacer(Modifier.width(8.dp))
+
+                FilledTonalIconButton(
                     onClick = onDismiss,
-                    modifier = Modifier.size(32.dp)
+                    shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        contentDescription = "Close"
                     )
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
             // Preset prompt chips
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Quick Prompts",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Quick Prompts",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
 
                 Row(
                     modifier = Modifier
@@ -236,10 +290,20 @@ fun DocumentAiSheet(
                                 activePreset = preset
                                 userPrompt = preset.promptPrefix
                             },
-                            label = { Text(preset.title) },
+                            label = {
+                                Text(
+                                    text = preset.title,
+                                    style = if (selected) {
+                                        MaterialTheme.typography.labelLargeEmphasized
+                                    } else {
+                                        MaterialTheme.typography.labelLarge
+                                    }
+                                )
+                            },
+                            shape = MaterialTheme.shapes.medium,
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
                             )
                         )
                     }
@@ -252,7 +316,7 @@ fun DocumentAiSheet(
                 onValueChange = { userPrompt = it },
                 label = { Text("Prompt") },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = MaterialTheme.shapes.medium,
                 minLines = 2,
                 maxLines = 4,
                 colors = OutlinedTextFieldDefaults.colors(
@@ -264,22 +328,34 @@ fun DocumentAiSheet(
             // Content preview toggle
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .clickable { showPreview = !showPreview }
-                    .padding(vertical = 4.dp),
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                Icon(
+                    imageVector = if (showPreview) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
                 Text(
-                    text = if (showPreview) "Hide attached document text ▲" else "Preview attached text (${targetContent.length} chars) ▼",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = if (showPreview) "Hide attached document text" else "Preview attached text (${targetContent.length} chars)",
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
 
-            AnimatedVisibility(visible = showPreview) {
+            AnimatedVisibility(
+                visible = showPreview,
+                enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                    expandVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                    shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec())
+            ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -290,75 +366,47 @@ fun DocumentAiSheet(
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 16.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
-                            .padding(12.dp)
+                            .padding(14.dp)
                             .verticalScroll(rememberScrollState())
                     )
                 }
             }
 
-            // AI Destination Grid / Cards
-            Text(
-                text = "Ask With",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.primary
-            )
-
+            // AI Destination Segmented Group
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AiDestinationCard(
-                    title = "Ask ChatGPT",
-                    subtitle = "OpenAI • chatgpt.com",
-                    icon = Icons.Rounded.SmartToy,
-                    badgeColor = Color(0xFF10A37F),
-                    onClick = {
-                        launchAi(
-                            urlTemplate = { q -> "https://chatgpt.com/?q=$q" },
-                            serviceName = "ChatGPT"
-                        )
-                    }
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Ask With",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
 
-                AiDestinationCard(
-                    title = "Ask Grok",
-                    subtitle = "xAI • x.com/i/grok",
-                    icon = Icons.Rounded.Psychology,
-                    badgeColor = Color(0xFF1D9BF0),
-                    onClick = {
-                        launchAi(
-                            urlTemplate = { q -> "https://x.com/i/grok?text=$q" },
-                            serviceName = "Grok"
+                Column(verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)) {
+                    AI_DESTINATIONS.forEachIndexed { index, dest ->
+                        AiDestinationRow(
+                            title = dest.title,
+                            subtitle = dest.subtitle,
+                            icon = dest.icon,
+                            badgeColor = dest.badgeColor,
+                            shape = segmentedCardShape(index, AI_DESTINATIONS.size),
+                            onClick = { launchAi(dest.urlTemplate, dest.serviceName) }
                         )
                     }
-                )
-
-                AiDestinationCard(
-                    title = "Ask Google Gemini",
-                    subtitle = "Google • gemini.google.com",
-                    icon = Icons.Rounded.Lightbulb,
-                    badgeColor = Color(0xFF1A73E8),
-                    onClick = {
-                        launchAi(
-                            urlTemplate = { q -> "https://gemini.google.com/app?text=$q" },
-                            serviceName = "Google Gemini"
-                        )
-                    }
-                )
-
-                AiDestinationCard(
-                    title = "Ask Claude",
-                    subtitle = "Anthropic • claude.ai",
-                    icon = Icons.Rounded.Language,
-                    badgeColor = Color(0xFFD97706),
-                    onClick = {
-                        launchAi(
-                            urlTemplate = { q -> "https://claude.ai/new?q=$q" },
-                            serviceName = "Claude"
-                        )
-                    }
-                )
+                }
             }
 
             // Copy to clipboard fallback button
-            OutlinedButton(
+            FilledTonalButton(
                 onClick = {
                     val combinedText = buildString {
                         appendLine(userPrompt.trim())
@@ -371,7 +419,7 @@ fun DocumentAiSheet(
                     Toast.makeText(context, "Full prompt & document text copied to clipboard", Toast.LENGTH_SHORT).show()
                 },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.ContentCopy,
@@ -379,7 +427,10 @@ fun DocumentAiSheet(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Copy Full Prompt & Text Only")
+                Text(
+                    text = "Copy Full Prompt & Text Only",
+                    style = MaterialTheme.typography.labelLargeEmphasized
+                )
             }
 
             Spacer(Modifier.height(12.dp))
@@ -387,39 +438,46 @@ fun DocumentAiSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AiDestinationCard(
+private fun AiDestinationRow(
     title: String,
     subtitle: String,
     icon: ImageVector,
     badgeColor: Color,
+    shape: RoundedCornerShape,
     onClick: () -> Unit
 ) {
-    Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        modifier = Modifier.fillMaxWidth()
+    val interactionSource = remember { MutableInteractionSource() }
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressMorphClip(interactionSource, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = onClick
+            )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
-                        .background(badgeColor.copy(alpha = 0.15f))
-                        .border(1.dp, badgeColor.copy(alpha = 0.35f), CircleShape),
+                        .background(badgeColor.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -430,10 +488,10 @@ private fun AiDestinationCard(
                     )
                 }
 
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.titleMediumEmphasized,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(

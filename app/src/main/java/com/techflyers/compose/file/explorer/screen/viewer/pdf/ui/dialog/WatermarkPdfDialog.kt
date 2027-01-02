@@ -26,7 +26,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,7 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSliderRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -69,6 +69,7 @@ private val WatermarkColors = listOf(
     Color(0xFFFB8C00) to "Orange"
 )
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WatermarkPdfDialog(
     visible: Boolean,
@@ -207,21 +208,16 @@ fun WatermarkPdfDialog(
                     }
 
                     // Opacity Slider
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("Opacity", style = MaterialTheme.typography.bodyMedium)
-                            Text("${(opacity * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                        }
-                        Slider(
-                            value = opacity,
-                            onValueChange = { opacity = it },
-                            valueRange = 0.08f..0.85f,
-                            steps = 15
-                        )
-                    }
+                    ExpressiveSliderRow(
+                        label = "Opacity",
+                        value = opacity,
+                        onValueChange = { opacity = it },
+                        valueRange = 0.08f..0.85f,
+                        valueLabel = "${(opacity * 100).toInt()}%",
+                        steps = 15,
+                        stepSize = 0.05f,
+                        showSteppers = true
+                    )
 
                     // Color Selection
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -348,7 +344,7 @@ fun WatermarkPdfDialog(
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             if (isApplying) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                                LoadingIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.onPrimary)
                                 Spacer(Modifier.width(8.dp))
                             }
                             Text("Apply")

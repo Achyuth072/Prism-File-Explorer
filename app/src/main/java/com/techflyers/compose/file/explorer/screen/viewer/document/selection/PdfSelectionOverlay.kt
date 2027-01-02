@@ -32,7 +32,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.techflyers.compose.file.explorer.common.ui.PrismHaptics
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -141,7 +141,7 @@ fun Modifier.pdfTextSelectionGestures(
         if (cancelled != null) return@awaitEachGesture
         if (!state.selectWordAt(down.position, slop * 1.5f)) return@awaitEachGesture
 
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        haptics.performHapticFeedback(PrismHaptics.heavy)
         state.gestureActive = true
         onSelectionStarted()
         try {
@@ -153,7 +153,7 @@ fun Modifier.pdfTextSelectionGestures(
                 if (ev.changes.count { it.pressed } > 1) break
                 val p = ch.position
                 fun apply(at: Offset) {
-                    if (state.extendWordSelection(at)) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (state.extendWordSelection(at)) haptics.performHapticFeedback(PrismHaptics.tick)
                     val focus = state.focus ?: return
                     val caret = state.caretOnScreen(focus, focus < (state.anchor ?: focus))
                     state.magnifierCenter = Offset(at.x, caret?.lineCenterY ?: at.y)
@@ -274,7 +274,7 @@ fun PdfSelectionHandles(
                             fun apply(fingerAbs: Offset) {
                                 val hs = fingerAbs + grab
                                 if (state.dragFocusTo(Offset(hs.x, hs.y - lineH / 2f))) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    haptics.performHapticFeedback(PrismHaptics.tick)
                                 }
                                 val f = state.focus ?: return
                                 val fc = state.caretOnScreen(f, f < (state.anchor ?: f))

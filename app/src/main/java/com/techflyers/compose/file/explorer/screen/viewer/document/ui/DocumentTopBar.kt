@@ -38,10 +38,10 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Print
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -295,254 +295,201 @@ fun DocumentTopBar(
                         )
                     }
 
-                    DropdownMenu(
+                    SegmentedDropdownMenu(
                         expanded = showMenu,
                         onDismissRequest = {
                             showMenu = false
                             onMenuVisibilityChange?.invoke(false)
                         }
                     ) {
-                        if (onSaveClick != null) {
-                            DropdownMenuItem(
-                                text = { Text("Save Document") },
-                                leadingIcon = { Icon(Icons.Rounded.Save, null) },
-                                onClick = {
-                                    showMenu = false
-                                    onMenuVisibilityChange?.invoke(false)
-                                    onSaveClick()
-                                }
-                            )
+                        val dismissMenu = {
+                            showMenu = false
+                            onMenuVisibilityChange?.invoke(false)
                         }
-                        if (onCompressClick != null) {
-                            DropdownMenuItem(
-                                text = { Text("Compress PDF") },
-                                leadingIcon = { Icon(Icons.Rounded.Compress, null) },
-                                onClick = {
-                                    showMenu = false
-                                    onMenuVisibilityChange?.invoke(false)
-                                    onCompressClick()
-                                }
-                            )
-                        }
-                        if (onConvertToImagesClick != null) {
-                            DropdownMenuItem(
-                                text = { Text("Convert to Images") },
-                                leadingIcon = { Icon(Icons.Rounded.Image, null) },
-                                onClick = {
-                                    showMenu = false
-                                    onMenuVisibilityChange?.invoke(false)
-                                    onConvertToImagesClick()
-                                }
-                            )
-                        }
-                        if (onExportMarkdownClick != null) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.export_to_markdown)) },
-                                leadingIcon = { Icon(Icons.Rounded.Description, null) },
-                                onClick = {
-                                    showMenu = false
-                                    onMenuVisibilityChange?.invoke(false)
-                                    onExportMarkdownClick()
-                                }
-                            )
-                        }
-                        if (onOrganizePagesClick != null) {
-                            DropdownMenuItem(
-                                text = { Text("Organize Pages") },
-                                leadingIcon = { Icon(Icons.Rounded.ViewCarousel, null) },
-                                onClick = {
-                                    showMenu = false
-                                    onMenuVisibilityChange?.invoke(false)
-                                    onOrganizePagesClick()
-                                }
-                            )
-                        }
-                        if (onWatermarkClick != null) {
-                            DropdownMenuItem(
-                                text = { Text("Watermark PDF") },
-                                leadingIcon = { Icon(Icons.Rounded.Draw, null) },
-                                onClick = {
-                                    showMenu = false
-                                    onMenuVisibilityChange?.invoke(false)
-                                    onWatermarkClick()
-                                }
-                            )
-                        }
-                        if (onPageNumbersClick != null) {
-                            DropdownMenuItem(
-                                text = { Text("Add Page Numbers") },
-                                leadingIcon = { Icon(Icons.Rounded.Pin, null) },
-                                onClick = {
-                                    showMenu = false
-                                    onMenuVisibilityChange?.invoke(false)
-                                    onPageNumbersClick()
-                                }
-                            )
-                        }
-                        if (onSplitClick != null) {
-                            DropdownMenuItem(
-                                text = { Text("Split / Extract Pages") },
-                                leadingIcon = { Icon(Icons.Rounded.ContentCut, null) },
-                                onClick = {
-                                    showMenu = false
-                                    onMenuVisibilityChange?.invoke(false)
-                                    onSplitClick()
-                                }
-                            )
-                        }
-                        if (onProtectClick != null) {
-                            DropdownMenuItem(
-                                text = { Text("Protect with Password") },
-                                leadingIcon = { Icon(Icons.Rounded.Lock, null) },
-                                onClick = {
-                                    showMenu = false
-                                    onMenuVisibilityChange?.invoke(false)
-                                    onProtectClick()
-                                }
-                            )
-                        }
-                        if (onAnnotateClick != null) {
-                            DropdownMenuItem(
-                                text = { Text("Annotate (Draw)") },
-                                leadingIcon = { Icon(Icons.Rounded.Draw, null) },
-                                onClick = {
-                                    showMenu = false
-                                    onMenuVisibilityChange?.invoke(false)
-                                    onAnnotateClick()
-                                }
-                            )
-                        }
-                        if (onSignClick != null) {
-                            DropdownMenuItem(
-                                text = { Text("Sign Document") },
-                                leadingIcon = { Icon(Icons.Rounded.Edit, null) },
-                                onClick = {
-                                    showMenu = false
-                                    onMenuVisibilityChange?.invoke(false)
-                                    onSignClick()
-                                }
-                            )
-                        }
-                        if (onAddImageClick != null) {
-                            DropdownMenuItem(
-                                text = { Text("Add Image / Stamp") },
-                                leadingIcon = { Icon(Icons.Rounded.Image, null) },
-                                onClick = {
-                                    showMenu = false
-                                    onMenuVisibilityChange?.invoke(false)
-                                    onAddImageClick()
-                                }
-                            )
-                        }
-                        if (onToggleHorizontalScrollLock != null || onToggleVerticalScrollLock != null || onToggleZoomLock != null) {
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                            if (onToggleHorizontalScrollLock != null) {
-                                DropdownMenuItem(
+                        val docActions = listOfNotNull<@Composable (Int, Int) -> Unit>(
+                            onSaveClick?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Save Document") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.Save, null) },
+                                    onClick = { dismissMenu(); cb() }
+                                )
+                            } },
+                            onCompressClick?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Compress PDF") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.Compress, null) },
+                                    onClick = { dismissMenu(); cb() }
+                                )
+                            } },
+                            onConvertToImagesClick?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Convert to Images") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.Image, null) },
+                                    onClick = { dismissMenu(); cb() }
+                                )
+                            } },
+                            onExportMarkdownClick?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text(stringResource(R.string.export_to_markdown)) },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.Description, null) },
+                                    onClick = { dismissMenu(); cb() }
+                                )
+                            } },
+                            onOrganizePagesClick?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Organize Pages") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.ViewCarousel, null) },
+                                    onClick = { dismissMenu(); cb() }
+                                )
+                            } },
+                            onWatermarkClick?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Watermark PDF") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.Draw, null) },
+                                    onClick = { dismissMenu(); cb() }
+                                )
+                            } },
+                            onPageNumbersClick?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Add Page Numbers") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.Pin, null) },
+                                    onClick = { dismissMenu(); cb() }
+                                )
+                            } },
+                            onSplitClick?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Split / Extract Pages") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.ContentCut, null) },
+                                    onClick = { dismissMenu(); cb() }
+                                )
+                            } },
+                            onProtectClick?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Protect with Password") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.Lock, null) },
+                                    onClick = { dismissMenu(); cb() }
+                                )
+                            } },
+                            onAnnotateClick?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Annotate (Draw)") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.Draw, null) },
+                                    onClick = { dismissMenu(); cb() }
+                                )
+                            } },
+                            onSignClick?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Sign Document") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                                    onClick = { dismissMenu(); cb() }
+                                )
+                            } },
+                            onAddImageClick?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Add Image / Stamp") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.Image, null) },
+                                    onClick = { dismissMenu(); cb() }
+                                )
+                            } },
+                        )
+                        val lockActions = listOfNotNull<@Composable (Int, Int) -> Unit>(
+                            onToggleHorizontalScrollLock?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
                                     text = { Text("Lock Horizontal Scrolling") },
+                                    index = i, count = c,
+                                    selected = isHorizontalScrollLocked,
                                     leadingIcon = { Icon(Icons.Rounded.SwapHoriz, null) },
-                                    trailingIcon = {
-                                        Icon(
-                                            imageVector = if (isHorizontalScrollLocked) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
-                                            contentDescription = null,
-                                            tint = if (isHorizontalScrollLocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    },
-                                    onClick = {
-                                        onToggleHorizontalScrollLock()
-                                    }
+                                    onClick = { cb() }
                                 )
-                            }
-                            if (onToggleVerticalScrollLock != null) {
-                                DropdownMenuItem(
+                            } },
+                            onToggleVerticalScrollLock?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
                                     text = { Text("Lock Vertical Scrolling") },
+                                    index = i, count = c,
+                                    selected = isVerticalScrollLocked,
                                     leadingIcon = { Icon(Icons.Rounded.SwapVert, null) },
-                                    trailingIcon = {
-                                        Icon(
-                                            imageVector = if (isVerticalScrollLocked) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
-                                            contentDescription = null,
-                                            tint = if (isVerticalScrollLocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    },
-                                    onClick = {
-                                        onToggleVerticalScrollLock()
-                                    }
+                                    onClick = { cb() }
                                 )
-                            }
-                            if (onToggleZoomLock != null) {
-                                DropdownMenuItem(
+                            } },
+                            onToggleZoomLock?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
                                     text = { Text("Lock Zoom") },
+                                    index = i, count = c,
+                                    selected = isZoomLocked,
                                     leadingIcon = { Icon(Icons.Rounded.ZoomOutMap, null) },
-                                    trailingIcon = {
-                                        Icon(
-                                            imageVector = if (isZoomLocked) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
-                                            contentDescription = null,
-                                            tint = if (isZoomLocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    },
-                                    onClick = {
-                                        onToggleZoomLock()
-                                    }
+                                    onClick = { cb() }
                                 )
-                            }
+                            } },
+                        )
+                        val extraActions = listOfNotNull<@Composable (Int, Int) -> Unit>(
+                            { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Ask AI (ChatGPT, Grok…)") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null) },
+                                    onClick = { dismissMenu(); onAskAiClick() }
+                                )
+                            },
+                            { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text(if (isBookmarked) "Remove Bookmark" else "Bookmark Page") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, null) },
+                                    onClick = { dismissMenu(); onBookmarkToggle() }
+                                )
+                            },
+                            onContentsClick?.let { cb -> { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Contents & Bookmarks") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.Bookmarks, null) },
+                                    onClick = { dismissMenu(); cb() }
+                                )
+                            } },
+                        )
+                        val systemActions = listOf<@Composable (Int, Int) -> Unit>(
+                            { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text(stringResource(R.string.open_with)) },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
+                                    onClick = { dismissMenu(); onOpenWithClick() }
+                                )
+                            },
+                            { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Document Info") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.Info, null) },
+                                    onClick = { dismissMenu(); onInfoClick() }
+                                )
+                            },
+                            { i, c ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text("Print") },
+                                    index = i, count = c,
+                                    leadingIcon = { Icon(Icons.Rounded.Print, null) },
+                                    onClick = { dismissMenu(); onPrintClick() }
+                                )
+                            },
+                        )
+                        val groups = listOf(docActions, lockActions, extraActions, systemActions).filter { it.isNotEmpty() }
+                        groups.forEachIndexed { groupIdx, group ->
+                            if (groupIdx > 0) Spacer(modifier = Modifier.height(6.dp))
+                            group.forEachIndexed { idx, render -> render(idx, group.size) }
                         }
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                        DropdownMenuItem(
-                            text = { Text("Ask AI (ChatGPT, Grok…)") },
-                            leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null) },
-                            onClick = {
-                                showMenu = false
-                                onMenuVisibilityChange?.invoke(false)
-                                onAskAiClick()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(if (isBookmarked) "Remove Bookmark" else "Bookmark Page") },
-                            leadingIcon = { Icon(if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, null) },
-                            onClick = {
-                                showMenu = false
-                                onMenuVisibilityChange?.invoke(false)
-                                onBookmarkToggle()
-                            }
-                        )
-                        if (onContentsClick != null) {
-                            DropdownMenuItem(
-                                text = { Text("Contents & Bookmarks") },
-                                leadingIcon = { Icon(Icons.Rounded.Bookmarks, null) },
-                                onClick = {
-                                    showMenu = false
-                                    onMenuVisibilityChange?.invoke(false)
-                                    onContentsClick()
-                                }
-                            )
-                        }
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.open_with)) },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
-                            onClick = {
-                                showMenu = false
-                                onMenuVisibilityChange?.invoke(false)
-                                onOpenWithClick()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Document Info") },
-                            leadingIcon = { Icon(Icons.Rounded.Info, null) },
-                            onClick = {
-                                showMenu = false
-                                onMenuVisibilityChange?.invoke(false)
-                                onInfoClick()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Print") },
-                            leadingIcon = { Icon(Icons.Rounded.Print, null) },
-                            onClick = {
-                                showMenu = false
-                                onMenuVisibilityChange?.invoke(false)
-                                onPrintClick()
-                            }
-                        )
                     }
                 }
             }

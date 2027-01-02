@@ -34,7 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveSliderRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -232,21 +232,16 @@ fun ConvertPdfToImagesDialog(
 
                         // Quality Slider (for lossy formats)
                         if (selectedFormat != TargetImageFormat.PNG) {
-                            Column {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text("Image Quality", style = MaterialTheme.typography.bodyMedium)
-                                    Text("${quality.toInt()}%", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                }
-                                Slider(
-                                    value = quality,
-                                    onValueChange = { quality = it },
-                                    valueRange = 30f..100f,
-                                    steps = 13
-                                )
-                            }
+                            ExpressiveSliderRow(
+                                label = "Image Quality",
+                                value = quality,
+                                onValueChange = { quality = it },
+                                valueRange = 30f..100f,
+                                valueLabel = "${quality.toInt()}%",
+                                steps = 13,
+                                stepSize = 5f,
+                                showSteppers = true
+                            )
                         }
 
                         // DPI selector

@@ -15,6 +15,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -59,8 +60,12 @@ import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -96,7 +101,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.techflyers.compose.file.explorer.common.ui.PrismHaptics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -173,7 +178,7 @@ private val DarkInvertMatrix = ColorMatrix(
  *  - Modern Material 3 TopBar with page chip, search, Ask AI, and overflow menu
  *  - Disabled auto-hide during menu or dialog interaction
  */
-@OptIn(ExperimentalPdfApi::class)
+@OptIn(ExperimentalPdfApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EnhancedPdfViewerContent(
     documentUri: Uri,
@@ -1729,7 +1734,7 @@ fun EnhancedPdfViewerContent(
                 }
                 if (toRemove.isNotEmpty()) {
                     activeDrawnStrokes.removeAll(toRemove)
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    haptics.performHapticFeedback(PrismHaptics.tick)
                 }
             }
 
@@ -1818,9 +1823,9 @@ fun EnhancedPdfViewerContent(
 
                 // Drawing toolbar bar at bottom
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.96f),
-                    tonalElevation = 8.dp,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = 6.dp,
                     shadowElevation = 8.dp,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -1830,7 +1835,7 @@ fun EnhancedPdfViewerContent(
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         val colors = listOf(
                             Color(0xFF141414),
@@ -1840,14 +1845,20 @@ fun EnhancedPdfViewerContent(
                             Color(0xFFFBC02D)
                         )
                         colors.forEach { c ->
+                            val isSelected = !isEraserMode && penColor == c
+                            val swatchSize by animateDpAsState(
+                                targetValue = if (isSelected) 26.dp else 22.dp,
+                                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                                label = "penColorSwatchSize"
+                            )
                             Box(
                                 modifier = Modifier
-                                    .size(22.dp)
+                                    .size(swatchSize)
                                     .clip(CircleShape)
                                     .background(c)
                                     .border(
-                                        width = if (!isEraserMode && penColor == c) 2.5.dp else 1.dp,
-                                        color = if (!isEraserMode && penColor == c) MaterialTheme.colorScheme.primary else Color.LightGray,
+                                        width = if (isSelected) 2.5.dp else 1.dp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                                         shape = CircleShape
                                     )
                                     .clickable {
@@ -1858,21 +1869,19 @@ fun EnhancedPdfViewerContent(
                         }
 
                         // Eraser Tool
-                        IconButton(
-                            onClick = {
-                                isEraserMode = !isEraserMode
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        FilledTonalIconToggleButton(
+                            checked = isEraserMode,
+                            onCheckedChange = {
+                                isEraserMode = it
+                                haptics.performHapticFeedback(PrismHaptics.tick)
                             },
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (isEraserMode) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                            shapes = IconButtonDefaults.toggleableShapes(),
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Icon(
                                 Icons.Rounded.AutoFixNormal,
                                 contentDescription = "Eraser",
                                 modifier = Modifier.size(18.dp),
-                                tint = if (isEraserMode) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                             )
                         }
 
@@ -1881,10 +1890,11 @@ fun EnhancedPdfViewerContent(
                             onClick = {
                                 activeDrawnStrokes.clear()
                                 currentDrawingPoints = emptyList()
-                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                haptics.performHapticFeedback(PrismHaptics.confirm)
                             },
                             enabled = activeDrawnStrokes.isNotEmpty(),
-                            modifier = Modifier.size(32.dp)
+                            shapes = IconButtonDefaults.shapes(),
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Icon(Icons.Rounded.DeleteSweep, contentDescription = "Clear all", modifier = Modifier.size(18.dp))
                         }
@@ -1893,7 +1903,8 @@ fun EnhancedPdfViewerContent(
                         IconButton(
                             onClick = { if (activeDrawnStrokes.isNotEmpty()) activeDrawnStrokes.removeAt(activeDrawnStrokes.lastIndex) },
                             enabled = activeDrawnStrokes.isNotEmpty(),
-                            modifier = Modifier.size(32.dp)
+                            shapes = IconButtonDefaults.shapes(),
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Icon(Icons.Rounded.Undo, contentDescription = "Undo", modifier = Modifier.size(18.dp))
                         }
@@ -1905,7 +1916,8 @@ fun EnhancedPdfViewerContent(
                                 isAnnotating = false
                                 isEraserMode = false
                             },
-                            modifier = Modifier.size(32.dp)
+                            shapes = IconButtonDefaults.shapes(),
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Icon(Icons.Rounded.Close, contentDescription = "Cancel", modifier = Modifier.size(18.dp))
                         }
@@ -1948,9 +1960,15 @@ fun EnhancedPdfViewerContent(
                                 isAnnotating = false
                                 isEraserMode = false
                             },
-                            shape = RoundedCornerShape(14.dp)
+                            shapes = ButtonDefaults.shapes()
                         ) {
-                            Text("Done")
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text("Done", style = MaterialTheme.typography.labelLargeEmphasized)
                         }
                     }
                 }
@@ -2088,7 +2106,7 @@ private fun TransformStampOverlay(
                 .pointerInput(stamp.bitmap) {
                     detectDragGestures(
                         onDragStart = {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            haptics.performHapticFeedback(PrismHaptics.tick)
                         },
                         onDrag = { change, dragAmount ->
                             change.consume()
@@ -2150,7 +2168,7 @@ private fun TransformStampOverlay(
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
                     .clickable {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        haptics.performHapticFeedback(PrismHaptics.tick)
                         rotationAngle = (rotationAngle + 90f) % 360f
                         notifyChanged()
                     },
@@ -2185,7 +2203,7 @@ private fun TransformStampOverlay(
                         val aspectRatio = (stamp.bitmap.width.toFloat() / stamp.bitmap.height).coerceAtLeast(0.1f)
                         detectDragGestures(
                             onDragStart = {
-                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                haptics.performHapticFeedback(PrismHaptics.tick)
                             },
                             onDrag = { change, dragAmount ->
                                 change.consume()
@@ -2230,7 +2248,7 @@ private fun TransformStampOverlay(
                 // Scroll Lock Toggle Button
                 IconButton(
                     onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        haptics.performHapticFeedback(PrismHaptics.tick)
                         onToggleScrollLock()
                     },
                     modifier = Modifier.size(36.dp)
@@ -2246,7 +2264,7 @@ private fun TransformStampOverlay(
                 // Rotate 90°
                 IconButton(
                     onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        haptics.performHapticFeedback(PrismHaptics.tick)
                         rotationAngle = (rotationAngle + 90f) % 360f
                         notifyChanged()
                     },
@@ -2262,7 +2280,7 @@ private fun TransformStampOverlay(
                 // Cancel
                 IconButton(
                     onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        haptics.performHapticFeedback(PrismHaptics.tick)
                         onCancel()
                     },
                     modifier = Modifier.size(36.dp)
@@ -2277,7 +2295,7 @@ private fun TransformStampOverlay(
                 // Place
                 Button(
                     onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        haptics.performHapticFeedback(PrismHaptics.confirm)
                         onConfirm()
                     },
                     shape = RoundedCornerShape(16.dp)

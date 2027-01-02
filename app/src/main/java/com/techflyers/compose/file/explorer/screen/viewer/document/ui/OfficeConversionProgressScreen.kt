@@ -1,47 +1,40 @@
 package com.techflyers.compose.file.explorer.screen.viewer.document.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Feed
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.TableChart
-import androidx.compose.material.icons.rounded.ViewCarousel
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,20 +43,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.techflyers.compose.file.explorer.R
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OfficeConversionProgressScreen(
     fileName: String,
-    message: String = "Converting document to high-fidelity PDF…",
+    message: String = stringResource(R.string.office_converting_default),
     progress: Float? = null,
     onCancel: () -> Unit,
     onUseBuiltInViewer: (() -> Unit)? = null,
@@ -71,38 +64,18 @@ fun OfficeConversionProgressScreen(
     modifier: Modifier = Modifier
 ) {
     val ext = fileName.substringAfterLast('.', "").lowercase()
-    val (docColor, docIcon, docTypeLabel) = when (ext) {
-        "docx", "doc", "odt", "rtf" -> Triple(Color(0xFF2B579A), Icons.Rounded.Description, "Word Document")
-        "xlsx", "xls", "csv" -> Triple(Color(0xFF217346), Icons.Rounded.TableChart, "Spreadsheet")
-        "pptx", "ppt", "odp" -> Triple(Color(0xFFD24726), Icons.Rounded.ViewCarousel, "Presentation")
-        else -> Triple(MaterialTheme.colorScheme.primary, Icons.Rounded.Feed, "Document")
+    val docTypeLabel = when (ext) {
+        "docx", "doc", "odt", "rtf" -> stringResource(R.string.office_doc_type_word)
+        "xlsx", "xls", "csv" -> stringResource(R.string.office_doc_type_spreadsheet)
+        "pptx", "ppt", "odp" -> stringResource(R.string.office_doc_type_presentation)
+        else -> stringResource(R.string.office_doc_type_generic)
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 0.95f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "scale"
-    )
-    val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.18f,
-        targetValue = 0.45f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow"
-    )
-
     val tips = listOf(
-        "Powered by LibreOffice core for maximum formatting accuracy",
-        "Vectors, charts, and embedded fonts are preserved in crisp vector PDF",
-        "Hardware-accelerated rendering will display pages at 120 FPS",
-        "Tiled engine renders deep zoom levels without blur or pixelation"
+        stringResource(R.string.office_tip_libreoffice_core),
+        stringResource(R.string.office_tip_vectors_fonts),
+        stringResource(R.string.office_tip_hw_rendering),
+        stringResource(R.string.office_tip_deep_zoom),
     )
     var currentTipIndex by remember { mutableIntStateOf(0) }
 
@@ -113,33 +86,33 @@ fun OfficeConversionProgressScreen(
         }
     }
 
-    Box(
+    val tipEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+
+    Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onCancel) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Cancel",
-                    tint = MaterialTheme.colorScheme.onSurface
+        TopAppBar(
+            title = {
+                Text(
+                    text = stringResource(R.string.office_opening_document),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-            }
-            Text(
-                text = "Opening Document",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 8.dp)
-            )
-        }
+            },
+            navigationIcon = {
+                IconButton(onClick = onCancel) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.cancel),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+        )
 
         Column(
             modifier = Modifier
@@ -148,51 +121,11 @@ fun OfficeConversionProgressScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(140.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(130.dp)
-                        .scale(pulseScale)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                listOf(
-                                    docColor.copy(alpha = glowAlpha),
-                                    docColor.copy(alpha = 0f)
-                                )
-                            )
-                        )
-                )
-
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    shadowElevation = 12.dp,
-                    tonalElevation = 6.dp,
-                    modifier = Modifier
-                        .size(88.dp)
-                        .border(
-                            width = 1.5.dp,
-                            color = docColor.copy(alpha = 0.5f),
-                            shape = RoundedCornerShape(28.dp)
-                        )
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        Icon(
-                            imageVector = docIcon,
-                            contentDescription = docTypeLabel,
-                            tint = docColor,
-                            modifier = Modifier.size(46.dp)
-                        )
-                    }
-                }
-            }
+            ContainedLoadingIndicator(
+                modifier = Modifier.size(64.dp),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                indicatorColor = MaterialTheme.colorScheme.primary,
+            )
 
             Spacer(Modifier.height(24.dp))
 
@@ -205,16 +138,16 @@ fun OfficeConversionProgressScreen(
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
 
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = docColor.copy(alpha = 0.12f)
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
             ) {
                 Text(
                     text = docTypeLabel,
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = docColor,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                 )
             }
@@ -222,23 +155,17 @@ fun OfficeConversionProgressScreen(
             Spacer(Modifier.height(32.dp))
 
             if (progress != null) {
-                LinearProgressIndicator(
+                LinearWavyProgressIndicator(
                     progress = { progress.coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .fillMaxWidth(0.78f)
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                    color = docColor,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    modifier = Modifier.fillMaxWidth(0.78f),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 )
             } else {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth(0.78f)
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                    color = docColor,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                LinearWavyProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(0.78f),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 )
             }
 
@@ -252,30 +179,38 @@ fun OfficeConversionProgressScreen(
             )
 
             if (onUseBuiltInViewer != null || onResetEngine != null) {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(24.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth(0.85f),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (onUseBuiltInViewer != null) {
-                        OutlinedButton(
+                        FilledTonalButton(
                             onClick = onUseBuiltInViewer,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
+                            shapes = ButtonDefaults.shapes(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
                         ) {
-                            Text("Use Built-in Viewer Instead")
+                            Text(stringResource(R.string.office_use_built_in_viewer))
                         }
                     }
                     if (onResetEngine != null) {
-                        TextButton(onClick = onResetEngine) {
+                        TextButton(
+                            onClick = onResetEngine,
+                            shapes = ButtonDefaults.shapes(),
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                        ) {
                             Icon(
                                 imageVector = Icons.Rounded.RestartAlt,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("Reset / Cancel Engine Download")
+                            Text(stringResource(R.string.office_reset_engine_download))
                         }
                     }
                 }
@@ -285,12 +220,8 @@ fun OfficeConversionProgressScreen(
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                border = androidx.compose.foundation.BorderStroke(
-                    0.5.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                )
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -299,14 +230,14 @@ fun OfficeConversionProgressScreen(
                     Icon(
                         imageVector = Icons.Rounded.AutoAwesome,
                         contentDescription = null,
-                        tint = docColor,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(12.dp))
                     AnimatedContent(
                         targetState = tips[currentTipIndex],
                         transitionSpec = {
-                            fadeIn(tween(400)) togetherWith fadeOut(tween(300))
+                            fadeIn(tipEffectsSpec) togetherWith fadeOut(tipEffectsSpec)
                         },
                         label = "tip_transition"
                     ) { tipText ->

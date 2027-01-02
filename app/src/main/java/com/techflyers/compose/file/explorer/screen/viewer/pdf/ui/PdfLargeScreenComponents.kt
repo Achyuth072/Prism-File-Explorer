@@ -3,6 +3,7 @@ package com.techflyers.compose.file.explorer.screen.viewer.pdf.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -51,22 +53,32 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ViewSidebar
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.pressMorphClip
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -382,74 +394,93 @@ fun PdfDesktopToolbar(
                     IconButton(onClick = { moreExpanded = true }, modifier = Modifier.size(36.dp)) {
                         Icon(Icons.Rounded.MoreVert, contentDescription = "More tools", modifier = Modifier.size(20.dp))
                     }
-                    DropdownMenu(expanded = moreExpanded, onDismissRequest = { moreExpanded = false }) {
-                        DropdownMenuItem(
+                    SegmentedDropdownMenu(expanded = moreExpanded, onDismissRequest = { moreExpanded = false }) {
+                        SegmentedDropdownMenuItem(
                             text = { Text("Save / Export") },
+                            index = 0, count = 9,
                             leadingIcon = { Icon(Icons.Rounded.Save, null) },
                             onClick = { moreExpanded = false; onSaveClick() }
                         )
-                        DropdownMenuItem(
+                        SegmentedDropdownMenuItem(
                             text = { Text("Organize Pages") },
+                            index = 1, count = 9,
                             onClick = { moreExpanded = false; onOrganizePagesClick() }
                         )
-                        DropdownMenuItem(
+                        SegmentedDropdownMenuItem(
                             text = { Text("Compress PDF") },
+                            index = 2, count = 9,
                             onClick = { moreExpanded = false; onCompressClick() }
                         )
-                        DropdownMenuItem(
+                        SegmentedDropdownMenuItem(
                             text = { Text("Split PDF") },
+                            index = 3, count = 9,
                             onClick = { moreExpanded = false; onSplitClick() }
                         )
-                        DropdownMenuItem(
+                        SegmentedDropdownMenuItem(
                             text = { Text("Watermark") },
+                            index = 4, count = 9,
                             onClick = { moreExpanded = false; onWatermarkClick() }
                         )
-                        DropdownMenuItem(
+                        SegmentedDropdownMenuItem(
                             text = { Text("Page Numbers") },
+                            index = 5, count = 9,
                             onClick = { moreExpanded = false; onPageNumbersClick() }
                         )
-                        DropdownMenuItem(
+                        SegmentedDropdownMenuItem(
                             text = { Text("Protect with Password") },
+                            index = 6, count = 9,
                             onClick = { moreExpanded = false; onProtectClick() }
                         )
-                        DropdownMenuItem(
+                        SegmentedDropdownMenuItem(
                             text = { Text("Convert to Images") },
+                            index = 7, count = 9,
                             onClick = { moreExpanded = false; onConvertToImagesClick() }
                         )
-                        DropdownMenuItem(
+                        SegmentedDropdownMenuItem(
                             text = { Text("Export to Markdown") },
+                            index = 8, count = 9,
                             onClick = { moreExpanded = false; onExportMarkdownClick() }
                         )
-                        HorizontalDivider()
-                        DropdownMenuItem(
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SegmentedDropdownMenuItem(
                             text = { Text(if (isHorizontalScrollLocked) "Unlock Horizontal Scroll" else "Lock Horizontal Scroll") },
+                            index = 0, count = 3,
+                            selected = isHorizontalScrollLocked,
                             onClick = { moreExpanded = false; onToggleHorizontalScrollLock() }
                         )
-                        DropdownMenuItem(
+                        SegmentedDropdownMenuItem(
                             text = { Text(if (isVerticalScrollLocked) "Unlock Vertical Scroll" else "Lock Vertical Scroll") },
+                            index = 1, count = 3,
+                            selected = isVerticalScrollLocked,
                             onClick = { moreExpanded = false; onToggleVerticalScrollLock() }
                         )
-                        DropdownMenuItem(
+                        SegmentedDropdownMenuItem(
                             text = { Text(if (isZoomLocked) "Unlock Zoom" else "Lock Zoom") },
+                            index = 2, count = 3,
+                            selected = isZoomLocked,
                             onClick = { moreExpanded = false; onToggleZoomLock() }
                         )
-                        HorizontalDivider()
-                        DropdownMenuItem(
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SegmentedDropdownMenuItem(
                             text = { Text("Print") },
+                            index = 0, count = 4,
                             leadingIcon = { Icon(Icons.Rounded.Print, null) },
                             onClick = { moreExpanded = false; onPrintClick() }
                         )
-                        DropdownMenuItem(
+                        SegmentedDropdownMenuItem(
                             text = { Text("Share") },
+                            index = 1, count = 4,
                             leadingIcon = { Icon(Icons.Rounded.Share, null) },
                             onClick = { moreExpanded = false; onShareClick() }
                         )
-                        DropdownMenuItem(
+                        SegmentedDropdownMenuItem(
                             text = { Text("Open with…") },
+                            index = 2, count = 4,
                             onClick = { moreExpanded = false; onOpenWithClick() }
                         )
-                        DropdownMenuItem(
+                        SegmentedDropdownMenuItem(
                             text = { Text("Document Info") },
+                            index = 3, count = 4,
                             leadingIcon = { Icon(Icons.Rounded.Info, null) },
                             onClick = { moreExpanded = false; onInfoClick() }
                         )
@@ -465,6 +496,7 @@ fun PdfDesktopToolbar(
  * Persistent docked left sidebar for large-screen landscape PDF & Office viewing:
  * Contents (Outline), Bookmarks, and Annotations with quick page navigation footer.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PdfLargeScreenSidebar(
     width: Dp,
@@ -488,48 +520,57 @@ fun PdfLargeScreenSidebar(
             .fillMaxHeight()
     ) {
         Column(Modifier.fillMaxSize()) {
-            // Segmented tab row
+            // M3 Expressive connected segmented tab row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
             ) {
                 val tabs = listOf(
                     Triple(0, "Contents", Icons.Rounded.FormatListBulleted),
                     Triple(1, "Marks (${bookmarkedPages.size})", Icons.Rounded.Bookmark),
                     Triple(2, "Notes (${annotations?.size ?: 0})", Icons.Rounded.EditNote)
                 )
-                tabs.forEach { (idx, label, icon) ->
+                tabs.forEachIndexed { index, (idx, label, icon) ->
                     val active = selectedTab == idx
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                selectedTab = idx
-                                onRefreshContents()
-                            }
+                    val shapes = when (index) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        tabs.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    }
+                    ToggleButton(
+                        checked = active,
+                        onCheckedChange = {
+                            selectedTab = idx
+                            onRefreshContents()
+                        },
+                        shapes = shapes,
+                        colors = ToggleButtonDefaults.colors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Column(
-                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
                                 imageVector = icon,
                                 contentDescription = label,
-                                tint = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = label,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
-                                ),
-                                color = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = if (active) {
+                                    MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
+                                } else {
+                                    MaterialTheme.typography.labelSmall
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -537,8 +578,6 @@ fun PdfLargeScreenSidebar(
                     }
                 }
             }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
             // Tab body
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -556,40 +595,63 @@ fun PdfLargeScreenSidebar(
                         } else {
                             LazyColumn(
                                 contentPadding = PaddingValues(vertical = 6.dp, horizontal = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                             ) {
-                                items(itemsList) { item ->
+                                itemsIndexed(itemsList) { index, item ->
                                     val isCurrent = item.pageIndex == currentPage
-                                    Row(
+                                    val shape = segmentedCardShape(index, itemsList.size)
+                                    val interactionSource = remember { MutableInteractionSource() }
+                                    Surface(
+                                        shape = shape,
+                                        color = if (isCurrent) {
+                                            MaterialTheme.colorScheme.secondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else Color.Transparent)
-                                            .clickable { onJumpToPage(item.pageIndex) }
-                                            .padding(
-                                                start = (10 + item.level.coerceAtMost(4) * 12).dp,
-                                                end = 8.dp,
-                                                top = 8.dp,
-                                                bottom = 8.dp
-                                            ),
-                                        verticalAlignment = Alignment.CenterVertically
+                                            .pressMorphClip(interactionSource, shape)
+                                            .clickable(
+                                                interactionSource = interactionSource,
+                                                indication = ripple()
+                                            ) { onJumpToPage(item.pageIndex) }
                                     ) {
-                                        Text(
-                                            text = item.title,
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontWeight = if (isCurrent || item.level == 0) FontWeight.SemiBold else FontWeight.Normal
-                                            ),
-                                            color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = "${item.pageIndex + 1}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(
+                                                    start = (12 + item.level.coerceAtMost(4) * 12).dp,
+                                                    end = 12.dp,
+                                                    top = 10.dp,
+                                                    bottom = 10.dp
+                                                ),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = item.title,
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontWeight = if (isCurrent || item.level == 0) FontWeight.SemiBold else FontWeight.Normal
+                                                ),
+                                                color = if (isCurrent) {
+                                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = "${item.pageIndex + 1}",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                                color = if (isCurrent) {
+                                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -604,12 +666,16 @@ fun PdfLargeScreenSidebar(
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.End
                             ) {
-                                TextButton(onClick = onBookmarkCurrentPage) {
+                                FilledTonalButton(
+                                    onClick = onBookmarkCurrentPage,
+                                    shapes = ButtonDefaults.shapes(),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
                                     Icon(Icons.Rounded.Bookmark, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text(
                                         text = if (currentPage in bookmarkedPages) "Remove p.${currentPage + 1}" else "Bookmark p.${currentPage + 1}",
-                                        style = MaterialTheme.typography.labelMedium
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
                                     )
                                 }
                             }
@@ -624,17 +690,26 @@ fun PdfLargeScreenSidebar(
                             } else {
                                 LazyColumn(
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                                 ) {
-                                    items(bookmarkedPages) { page ->
+                                    itemsIndexed(bookmarkedPages) { index, page ->
                                         val isCurrent = page == currentPage
+                                        val shape = segmentedCardShape(index, bookmarkedPages.size)
+                                        val interactionSource = remember { MutableInteractionSource() }
                                         Surface(
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceContainer,
+                                            shape = shape,
+                                            color = if (isCurrent) {
+                                                MaterialTheme.colorScheme.secondaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceContainer
+                                            },
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .clickable { onJumpToPage(page) }
+                                                .pressMorphClip(interactionSource, shape)
+                                                .clickable(
+                                                    interactionSource = interactionSource,
+                                                    indication = ripple()
+                                                ) { onJumpToPage(page) }
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -643,17 +718,30 @@ fun PdfLargeScreenSidebar(
                                                 Icon(
                                                     Icons.Rounded.Bookmark,
                                                     contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    tint = if (isCurrent) {
+                                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.primary
+                                                    },
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                                 Spacer(Modifier.width(8.dp))
                                                 Text(
                                                     text = "Page ${page + 1}",
-                                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        fontWeight = FontWeight.Medium,
+                                                        fontFeatureSettings = "tnum"
+                                                    ),
+                                                    color = if (isCurrent) {
+                                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    },
                                                     modifier = Modifier.weight(1f)
                                                 )
                                                 IconButton(
                                                     onClick = { onRemoveBookmark(page) },
+                                                    shapes = IconButtonDefaults.shapes(),
                                                     modifier = Modifier.size(28.dp)
                                                 ) {
                                                     Icon(
@@ -683,19 +771,24 @@ fun PdfLargeScreenSidebar(
                         } else {
                             LazyColumn(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                             ) {
-                                items(annots) { entry ->
+                                itemsIndexed(annots) { index, entry ->
+                                    val shape = segmentedCardShape(index, annots.size)
+                                    val interactionSource = remember { MutableInteractionSource() }
                                     Surface(
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = shape,
                                         color = MaterialTheme.colorScheme.surfaceContainer,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .clickable { onJumpToPage(entry.pageIndex) }
+                                            .pressMorphClip(interactionSource, shape)
+                                            .clickable(
+                                                interactionSource = interactionSource,
+                                                indication = ripple()
+                                            ) { onJumpToPage(entry.pageIndex) }
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
@@ -716,7 +809,7 @@ fun PdfLargeScreenSidebar(
                                             Spacer(Modifier.width(6.dp))
                                             Text(
                                                 text = "p.${entry.pageIndex + 1}",
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                         }
@@ -741,18 +834,20 @@ fun PdfLargeScreenSidebar(
                     IconButton(
                         onClick = { if (currentPage > 0) onJumpToPage(currentPage - 1) },
                         enabled = currentPage > 0,
+                        shapes = IconButtonDefaults.shapes(),
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous page")
                     }
                     Text(
                         text = "Page ${currentPage + 1} of $totalPages",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     IconButton(
                         onClick = { if (currentPage < totalPages - 1) onJumpToPage(currentPage + 1) },
                         enabled = currentPage < totalPages - 1,
+                        shapes = IconButtonDefaults.shapes(),
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(Icons.Rounded.ChevronRight, contentDescription = "Next page")
@@ -795,7 +890,7 @@ fun PdfHistoryAndTabsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Column(
             modifier = Modifier
@@ -813,17 +908,23 @@ fun PdfHistoryAndTabsSheet(
                     Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Text(
                         text = if (showTabsSection) "Tabs & Closed History" else "Recently Closed Documents",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                        style = MaterialTheme.typography.titleMediumEmphasized
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { onDismiss(); onOpenNewDocument() }) {
+                    TextButton(
+                        onClick = { onDismiss(); onOpenNewDocument() },
+                        shapes = ButtonDefaults.shapes()
+                    ) {
                         Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Open")
                     }
                     if (history.isNotEmpty()) {
-                        TextButton(onClick = onClearHistory) {
+                        TextButton(
+                            onClick = onClearHistory,
+                            shapes = ButtonDefaults.shapes()
+                        ) {
                             Text("Clear")
                         }
                     }

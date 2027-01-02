@@ -35,7 +35,7 @@ import com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog.Exte
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material.icons.rounded.ZoomOut
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -67,7 +67,7 @@ import com.techflyers.compose.file.explorer.screen.viewer.djvu.DjvuViewerInstanc
 import java.io.FileInputStream
 
 @SuppressLint("SetJavaScriptEnabled")
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DjvuViewerScreen(
     instance: DjvuViewerInstance,
@@ -86,7 +86,7 @@ fun DjvuViewerScreen(
                 .background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.Center
         ) {
-            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            ContainedLoadingIndicator()
         }
         return
     }
