@@ -22,17 +22,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -147,12 +147,12 @@ fun BreadcrumbBar(tab: FilesTab) {
                         .then(
                             if (isHomeHovered && isHomeValid) {
                                 Modifier
-                                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(8.dp))
-                                    .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.small)
+                                    .border(1.5.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
                             } else if (isHomeHovered && !isHomeValid) {
                                 Modifier
-                                    .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                                    .border(1.5.dp, MaterialTheme.colorScheme.error, RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f), MaterialTheme.shapes.small)
+                                    .border(1.5.dp, MaterialTheme.colorScheme.error, MaterialTheme.shapes.small)
                             } else Modifier
                         )
                         .combinedClickable(
@@ -186,7 +186,9 @@ fun BreadcrumbBar(tab: FilesTab) {
 
             if (multilineWrap) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     FlowRow(
@@ -215,7 +217,9 @@ fun BreadcrumbBar(tab: FilesTab) {
                 }
             } else {
                 Row(
-                    Modifier.fillMaxWidth(),
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     HomeBreadcrumbButton()
@@ -349,34 +353,34 @@ private fun BreadcrumbSegmentItem(
                         Modifier
                             .background(
                                 MaterialTheme.colorScheme.primaryContainer,
-                                RoundedCornerShape(8.dp)
+                                MaterialTheme.shapes.small
                             )
                             .border(
                                 1.5.dp,
                                 MaterialTheme.colorScheme.primary,
-                                RoundedCornerShape(8.dp)
+                                MaterialTheme.shapes.small
                             )
                     } else if (isHovered && !isValidTarget) {
                         Modifier
                             .background(
                                 MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
-                                RoundedCornerShape(8.dp)
+                                MaterialTheme.shapes.small
                             )
                             .border(
                                 1.5.dp,
                                 MaterialTheme.colorScheme.error,
-                                RoundedCornerShape(8.dp)
+                                MaterialTheme.shapes.small
                             )
                     } else if (isCopyHereTarget) {
                         Modifier
                             .background(
                                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                                RoundedCornerShape(8.dp)
+                                MaterialTheme.shapes.small
                             )
                             .border(
                                 1.dp,
                                 MaterialTheme.colorScheme.primary,
-                                RoundedCornerShape(8.dp)
+                                MaterialTheme.shapes.small
                             )
                     } else Modifier
                 )
@@ -384,7 +388,7 @@ private fun BreadcrumbSegmentItem(
         ) {
             Text(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .combinedClickable(
                         onClick = {
                             if (tab.breadcrumbSegmentKey(item) != tab.breadcrumbSegmentKey(tab.activeFolder)) {
@@ -451,6 +455,7 @@ private fun BreadcrumbSegmentItem(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BreadcrumbSeparator(
     index: Int,
@@ -555,7 +560,7 @@ private fun BreadcrumbSeparator(
             tint = if (isHoveringSeparator) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
         )
 
-        DropdownMenu(
+        SegmentedDropdownMenu(
             expanded = showDropdown,
             onDismissRequest = {
                 showDropdown = false
@@ -563,36 +568,38 @@ private fun BreadcrumbSeparator(
             },
             properties = androidx.compose.ui.window.PopupProperties(
                 focusable = dragSession == null
-            ),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            )
         ) {
             val popupView = androidx.compose.ui.platform.LocalView.current
             if (isLoadingSubfolders) {
-                DropdownMenuItem(
+                SegmentedDropdownMenuItem(
                     text = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp
+                            LoadingIndicator(
+                                modifier = Modifier.size(18.dp)
                             )
                             Space(8.dp)
                             Text(stringResource(R.string.loading))
                         }
                     },
+                    index = 0,
+                    count = 1,
                     onClick = {}
                 )
             } else if (subfolders.isEmpty()) {
-                DropdownMenuItem(
+                SegmentedDropdownMenuItem(
                     text = {
                         Text(
                             text = stringResource(R.string.no_subfolders_found),
                             color = MaterialTheme.colorScheme.outline
                         )
                     },
+                    index = 0,
+                    count = 1,
                     onClick = { showDropdown = false }
                 )
             } else {
-                subfolders.forEach { folder ->
+                subfolders.forEachIndexed { index, folder ->
                     val isCurrent = folder.uniquePath == currentItem.uniquePath
                     val isHovered = dragSession?.hoveredTargetDirectory == folder.uniquePath
                     val isValidTarget = dragSession?.isValidDropTarget(folder, tab.activeFolder) == true
@@ -603,7 +610,20 @@ private fun BreadcrumbSeparator(
                         }
                     }
 
-                    DropdownMenuItem(
+                    SegmentedDropdownMenuItem(
+                        index = index,
+                        count = subfolders.size,
+                        selected = isCurrent,
+                        containerColor = when {
+                            isHovered && isValidTarget -> MaterialTheme.colorScheme.primaryContainer
+                            isHovered && !isValidTarget -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+                            else -> null
+                        },
+                        contentColor = when {
+                            isHovered && isValidTarget -> MaterialTheme.colorScheme.onPrimaryContainer
+                            isHovered && !isValidTarget -> MaterialTheme.colorScheme.onErrorContainer
+                            else -> null
+                        },
                         modifier = Modifier
                             .onGloballyPositioned { itemCoords ->
                                 tab.registerPopupDropTarget(folder) {
@@ -622,41 +642,29 @@ private fun BreadcrumbSeparator(
                             }
                             .then(
                                 if (isHovered && isValidTarget) {
-                                    Modifier
-                                        .background(
-                                            MaterialTheme.colorScheme.primaryContainer,
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                        .border(
-                                            1.5.dp,
-                                            MaterialTheme.colorScheme.primary,
-                                            RoundedCornerShape(8.dp)
-                                        )
+                                    Modifier.border(
+                                        1.5.dp,
+                                        MaterialTheme.colorScheme.primary,
+                                        MaterialTheme.shapes.small
+                                    )
                                 } else if (isHovered && !isValidTarget) {
-                                    Modifier
-                                        .background(
-                                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                        .border(
-                                            1.5.dp,
-                                            MaterialTheme.colorScheme.error,
-                                            RoundedCornerShape(8.dp)
-                                        )
+                                    Modifier.border(
+                                        1.5.dp,
+                                        MaterialTheme.colorScheme.error,
+                                        MaterialTheme.shapes.small
+                                    )
                                 } else Modifier
                             ),
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Rounded.Folder,
-                                contentDescription = null,
-                                tint = if (isCurrent || (isHovered && isValidTarget)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                contentDescription = null
                             )
                         },
                         text = {
                             Text(
                                 text = folder.displayName,
-                                fontWeight = if (isCurrent || isHovered) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isCurrent || (isHovered && isValidTarget)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                fontWeight = if (isCurrent || isHovered) FontWeight.Bold else FontWeight.Normal
                             )
                         },
                         onClick = {

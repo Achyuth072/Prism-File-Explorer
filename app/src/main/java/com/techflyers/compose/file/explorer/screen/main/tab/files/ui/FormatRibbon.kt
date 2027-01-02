@@ -11,10 +11,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -132,7 +131,7 @@ fun FormatRibbon(tab: FilesTab, compact: Boolean = false) {
                             imageVector = Icons.Rounded.AccessTime,
                             contentDescription = "Time filter",
                             modifier = Modifier.size(14.dp),
-                            tint = if (activeTimeFilter != TimeFilterOption.ALL) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (activeTimeFilter != TimeFilterOption.ALL) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },
                     trailingIcon = {
@@ -140,22 +139,20 @@ fun FormatRibbon(tab: FilesTab, compact: Boolean = false) {
                             imageVector = Icons.Rounded.ArrowDropDown,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
-                            tint = if (activeTimeFilter != TimeFilterOption.ALL) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = if (activeTimeFilter != TimeFilterOption.ALL) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 )
-                DropdownMenu(
+                SegmentedDropdownMenu(
                     expanded = showTimeMenu,
                     onDismissRequest = { showTimeMenu = false }
                 ) {
-                    TimeFilterOption.entries.forEach { option ->
-                        DropdownMenuItem(
+                    TimeFilterOption.entries.forEachIndexed { index, option ->
+                        SegmentedDropdownMenuItem(
                             text = { Text(option.label) },
-                            leadingIcon = {
-                                if (option == activeTimeFilter) {
-                                    Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                }
-                            },
+                            index = index,
+                            count = TimeFilterOption.entries.size,
+                            selected = option == activeTimeFilter,
                             onClick = {
                                 tab.selectedTimeFilter = option
                                 tab.updateContentSnapshot()

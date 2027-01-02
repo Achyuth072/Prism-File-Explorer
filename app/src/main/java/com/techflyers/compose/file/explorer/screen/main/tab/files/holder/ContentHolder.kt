@@ -58,6 +58,9 @@ abstract class ContentHolder {
     @Volatile
     var lastCreationError: String? = null
 
+    @Volatile
+    var lastListingAccessDenied: Boolean = false
+
     open suspend fun createSubFile(name: String, onCreated: (ContentHolder?) -> Unit) {
         lastCreationError = "Cannot create files in this location"
         onCreated(null)

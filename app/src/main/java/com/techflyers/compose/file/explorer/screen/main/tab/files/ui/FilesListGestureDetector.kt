@@ -11,7 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.techflyers.compose.file.explorer.common.ui.PrismHaptics
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,7 +75,7 @@ fun Modifier.unifiedFileGestureDetector(
                         isLongPressTriggered = true
                     }
                     if (isLongPressTriggered) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptic.performHapticFeedback(PrismHaptics.heavy)
                         emptyCallback(down.position)
                     }
                     return@awaitEachGesture
@@ -114,7 +114,7 @@ fun Modifier.unifiedFileGestureDetector(
                 if (!isLongPressTriggered) return@awaitEachGesture
 
                 // 2. Long-Press Confirmed
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                haptic.performHapticFeedback(PrismHaptics.heavy)
                 tab.transientPressHighlightPath = null
 
                 val initialSelectionSnapshot = tab.selectedFiles.toMap()
@@ -240,7 +240,7 @@ fun Modifier.unifiedFileGestureDetector(
                                     if (hoveredTabIdx >= 0 && hoveredTabIdx != globalClass.mainActivityManager.state.value.selectedTabIndex) {
                                         tabHoverJob = coroutineScope.launch {
                                             delay(450)
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            haptic.performHapticFeedback(PrismHaptics.tick)
                                             globalClass.mainActivityManager.selectTabAt(hoveredTabIdx)
                                         }
                                     }

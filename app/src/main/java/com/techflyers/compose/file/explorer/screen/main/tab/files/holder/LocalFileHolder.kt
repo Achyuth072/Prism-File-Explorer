@@ -53,6 +53,62 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import java.io.File
 
+internal enum class DirectoryListingFailure {
+    NONE,
+    ACCESS_DENIED,
+}
+
+internal fun isSystemDirectoryPath(path: String): Boolean =
+    !path.startsWith("/storage/") &&
+        path != "/storage" &&
+        !path.startsWith("/sdcard/") &&
+        path != "/sdcard"
+
+internal fun shouldAttemptShizukuFallback(
+    path: String,
+    isPrivileged: Boolean,
+    localItemsCount: Int?,
+): Boolean {
+    if (!isPrivileged) return false
+    if (localItemsCount == null) return true
+    return localItemsCount == 0 && isSystemDirectoryPath(path)
+}
+
+internal fun isPermissionDeniedMessage(message: String?): Boolean {
+    if (message == null) return false
+    return message.contains("Permission denied", ignoreCase = true) ||
+        message.contains("EACCES", ignoreCase = true) ||
+        message.contains("Operation not permitted", ignoreCase = true)
+}
+
+internal fun isPermissionDeniedError(error: Throwable?): Boolean {
+    var current = error
+    while (current != null) {
+        if (current is java.nio.file.AccessDeniedException) return true
+        if (current is SecurityException) return true
+        if (isPermissionDeniedMessage(current.message)) return true
+        current = current.cause
+    }
+    return false
+}
+
+internal fun classifyDirectoryListingFailure(
+    path: String,
+    localError: Throwable?,
+    localReturnedNull: Boolean,
+    localCanRead: Boolean,
+    resultIsEmpty: Boolean,
+    shizukuAccessDenied: Boolean = false,
+): DirectoryListingFailure {
+    if (!resultIsEmpty) return DirectoryListingFailure.NONE
+    if (shizukuAccessDenied) return DirectoryListingFailure.ACCESS_DENIED
+    if (isPermissionDeniedError(localError)) return DirectoryListingFailure.ACCESS_DENIED
+    if (localReturnedNull && (!localCanRead || isSystemDirectoryPath(path))) {
+        return DirectoryListingFailure.ACCESS_DENIED
+    }
+    return DirectoryListingFailure.NONE
+}
+
 class LocalFileHolder(
     file: File,
     private val cachedName: String? = null,
@@ -476,6 +532,7 @@ class LocalFileHolder(
     override suspend fun listContent(): ArrayList<out ContentHolder> {
         folderCount = 0
         fileCount = 0
+        lastListingAccessDenied = false
 
         // Handle Recycle Bin root listing
         if (file.absolutePath == globalClass.recycleBinDir.file.absolutePath) {
@@ -523,11 +580,15 @@ class LocalFileHolder(
         // lstat is a FUSE round trip and that dominates big folders (DCIM/Camera), so big folders
         // stat in parallel chunks. Every sort mode (folders-first, date, size) needs all stats
         // before the first item can be placed, so this cannot be split into a partial list.
+        var localError: Throwable? = null
         val children: List<File>? = try {
             java.nio.file.Files.newDirectoryStream(file.toPath()).use { stream -> stream.map { it.toFile() } }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            localError = t
             file.listFiles()?.asList()
         }
+
+        val isPrivileged = com.techflyers.compose.file.explorer.screen.main.tab.files.shizuku.ShizukuManager.isPrivileged
 
         if (children != null) {
             val sandboxRoot = if (com.techflyers.compose.file.explorer.App.isInitialized) {
@@ -553,6 +614,14 @@ class LocalFileHolder(
                     }.awaitAll().flatten()
                 }
             }
+            if (result.isEmpty() && shouldAttemptShizukuFallback(file.absolutePath, isPrivileged, result.size)) {
+                return tryShizukuListingFallback(
+                    localError = localError,
+                    localReturnedNull = false,
+                    canRead = canRead,
+                    inRecycleBin = inRecycleBin,
+                )
+            }
             result.forEach { if (it.isFolder) folderCount++ else fileCount++ }
             contentCountCache.put("${file.absolutePath}:$lastModified", ContentCount(fileCount, folderCount))
             // Change time read before listing, so a change during the listing makes the next open list again.
@@ -560,12 +629,47 @@ class LocalFileHolder(
             return ArrayList(result)
         }
 
-        if (com.techflyers.compose.file.explorer.screen.main.tab.files.shizuku.ShizukuManager.isPrivileged) {
-            val shizukuEntry = com.techflyers.compose.file.explorer.screen.main.tab.files.shizuku.ShizukuFileHolder.fromPath(file.absolutePath)
-            val shizukuList = shizukuEntry.listContent()
-            return ArrayList(shizukuList.filter { !inRecycleBin || it.displayName != "metadata.json" })
+        if (shouldAttemptShizukuFallback(file.absolutePath, isPrivileged, localItemsCount = null)) {
+            return tryShizukuListingFallback(
+                localError = localError,
+                localReturnedNull = true,
+                canRead = canRead,
+                inRecycleBin = inRecycleBin,
+            )
         }
 
+        lastListingAccessDenied = classifyDirectoryListingFailure(
+            path = file.absolutePath,
+            localError = localError,
+            localReturnedNull = true,
+            localCanRead = canRead,
+            resultIsEmpty = true,
+        ) == DirectoryListingFailure.ACCESS_DENIED
+        return arrayListOf()
+    }
+
+    private suspend fun tryShizukuListingFallback(
+        localError: Throwable?,
+        localReturnedNull: Boolean,
+        canRead: Boolean,
+        inRecycleBin: Boolean,
+    ): ArrayList<ContentHolder> {
+        val shizukuEntry = com.techflyers.compose.file.explorer.screen.main.tab.files.shizuku.ShizukuFileHolder.fromPath(file.absolutePath)
+        val shizukuList = shizukuEntry.listContent()
+        val filtered = shizukuList.filter { !inRecycleBin || it.displayName != "metadata.json" }
+        if (filtered.isNotEmpty()) {
+            filtered.forEach { if (it.isFolder) folderCount++ else fileCount++ }
+            contentCountCache.put("${file.absolutePath}:$lastModified", ContentCount(fileCount, folderCount))
+            return ArrayList(filtered)
+        }
+        lastListingAccessDenied = classifyDirectoryListingFailure(
+            path = file.absolutePath,
+            localError = localError,
+            localReturnedNull = localReturnedNull,
+            localCanRead = canRead,
+            resultIsEmpty = true,
+            shizukuAccessDenied = shizukuEntry.lastListingAccessDenied,
+        ) == DirectoryListingFailure.ACCESS_DENIED
         return arrayListOf()
     }
 

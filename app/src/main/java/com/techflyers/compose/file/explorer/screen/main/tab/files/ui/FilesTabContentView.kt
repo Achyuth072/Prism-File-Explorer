@@ -5,11 +5,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
@@ -18,9 +22,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -167,58 +173,99 @@ fun ColumnScope.FilesTabContentView(tab: FilesTab) {
                     }
                 }
             }
-            if (tab.showTextFilterBar && tab.activeFolder !is VirtualFileHolder) {
-                Row(
+            val showingTextFilter = tab.showTextFilterBar && tab.activeFolder !is VirtualFileHolder
+            if (showingTextFilter) {
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .height(40.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
-                    OutlinedTextField(
-                        value = tab.filterQuery,
-                        onValueChange = {
-                            tab.filterQuery = it
-                            tab.updateContentSnapshot()
-                            tab.pruneSelectionToVisible()
-                        },
-                        singleLine = true,
-                        placeholder = { Text("Filter current folder…") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        trailingIcon = {
-                            IconButton(
-                                onClick = {
-                                    if (tab.filterQuery.isNotEmpty()) {
-                                        tab.filterQuery = ""
-                                        tab.updateContentSnapshot()
-                                        tab.pruneSelectionToVisible()
-                                    } else {
-                                        tab.showTextFilterBar = false
-                                    }
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Clear or close filter",
-                                    modifier = Modifier.size(18.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(start = 12.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (tab.filterQuery.isEmpty()) {
+                                Text(
+                                    text = "Filter current folder…",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
                                 )
                             }
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                            BasicTextField(
+                                value = tab.filterQuery,
+                                onValueChange = {
+                                    tab.filterQuery = it
+                                    tab.updateContentSnapshot()
+                                    tab.pruneSelectionToVisible()
+                                },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                if (tab.filterQuery.isNotEmpty()) {
+                                    tab.filterQuery = ""
+                                    tab.updateContentSnapshot()
+                                    tab.pruneSelectionToVisible()
+                                } else {
+                                    tab.showTextFilterBar = false
+                                }
+                            },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Clear or close filter",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                 }
             }
-            HorizontalDivider(modifier = Modifier, thickness = 1.dp)
-            if (tab.isTreeViewEnabled && tab.activeFolder !is VirtualFileHolder) {
-                DirectoryTreeView(tab = tab, modifier = Modifier.weight(1f))
-            } else {
-                FilesList(tab)
+            if (!showingTextFilter) {
+                HorizontalDivider(modifier = Modifier, thickness = 1.dp)
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                if (tab.isTreeViewEnabled && tab.activeFolder !is VirtualFileHolder) {
+                    DirectoryTreeView(tab = tab, modifier = Modifier.fillMaxSize())
+                } else {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        FilesList(tab)
+                    }
+                }
+                FloatingBottomOptionsBar(
+                    tab = tab,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 16.dp),
+                )
             }
             if (filterAtBottom) {
                 HorizontalDivider(modifier = Modifier, thickness = 0.5.dp)

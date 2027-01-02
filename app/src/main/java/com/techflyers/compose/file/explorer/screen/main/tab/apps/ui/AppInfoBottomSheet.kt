@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,14 +41,13 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import com.techflyers.compose.file.explorer.common.ui.SegmentedPicker
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -77,8 +78,14 @@ import com.techflyers.compose.file.explorer.App.Companion.logger
 import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.common.toFormattedDate
 import com.techflyers.compose.file.explorer.common.toFormattedSize
+import androidx.compose.material3.ExperimentalMaterial3Api
 import com.techflyers.compose.file.explorer.common.ui.BottomSheetDialog
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.SheetTitle
 import com.techflyers.compose.file.explorer.common.ui.Space
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.pressMorphClip
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.apps.holder.AppHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.LocalFileHolder
 import com.techflyers.compose.file.explorer.screen.main.tab.files.task.ApkBundleInstaller
@@ -94,7 +101,7 @@ import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppInfoBottomSheet(
     app: AppHolder,
@@ -121,8 +128,7 @@ fun AppInfoBottomSheet(
             title = {
                 Text(
                     text = if (isExtractingBundle) "Preparing APK Bundle…" else "Extract Split App",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.titleLargeEmphasized,
                 )
             },
             text = {
@@ -133,7 +139,7 @@ fun AppInfoBottomSheet(
                             .padding(vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(36.dp))
+                        LoadingIndicator(modifier = Modifier.size(40.dp))
                         Space(12.dp)
                         Text(
                             text = extractStatusText,
@@ -151,218 +157,141 @@ fun AppInfoBottomSheet(
                 } else {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                     ) {
                         Text(
                             text = "${app.name} is installed as a split APK bundle (${app.allApkPaths.size} APK files, ${app.size.toFormattedSize()}). Choose how to extract it:",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 8.dp)
                         )
 
                         // Option 1: Extract as .apks Bundle
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    scope.launch {
-                                        isExtractingBundle = true
-                                        extractProgress = 0.05f
-                                        extractStatusText = "Packaging ${app.allApkPaths.size} split APKs into .apks bundle…"
-                                        try {
-                                            val outBundle = withContext(Dispatchers.IO) {
-                                                createApksBundleFile(
-                                                    apkPaths = app.allApkPaths,
-                                                    outputFileName = "$cleanBaseFileName.apks",
-                                                    onProgress = { pct, currentName ->
-                                                        extractProgress = pct
-                                                        extractStatusText = "Adding $currentName…"
-                                                    }
-                                                )
-                                            }
-                                            if (outBundle != null && outBundle.exists()) {
-                                                val copyTask = CopyTask(
-                                                    sourceFiles = arrayListOf(LocalFileHolder(outBundle)),
-                                                    deleteSourceFiles = false
-                                                ).apply {
-                                                    setCustomTargetName(outBundle.absolutePath, "$cleanBaseFileName.apks")
+                        ExtractOptionCard(
+                            shape = segmentedCardShape(0, 3),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                            icon = Icons.Rounded.FolderZip,
+                            title = "APK Bundle (.apks)",
+                            subtitle = "Fastest • Preserves original signatures ($cleanBaseFileName.apks)",
+                            onClick = {
+                                scope.launch {
+                                    isExtractingBundle = true
+                                    extractProgress = 0.05f
+                                    extractStatusText = "Packaging ${app.allApkPaths.size} split APKs into .apks bundle…"
+                                    try {
+                                        val outBundle = withContext(Dispatchers.IO) {
+                                            createApksBundleFile(
+                                                apkPaths = app.allApkPaths,
+                                                outputFileName = "$cleanBaseFileName.apks",
+                                                onProgress = { pct, currentName ->
+                                                    extractProgress = pct
+                                                    extractStatusText = "Adding $currentName…"
                                                 }
-                                                globalClass.taskManager.addTask(copyTask)
-                                                showExtractOptionsDialog = false
-                                                onDismiss()
-                                            } else {
-                                                globalClass.showMsg("Failed to package .apks bundle")
-                                            }
-                                        } catch (e: Exception) {
-                                            logger.logError(e)
-                                            globalClass.showMsg("Extract failed: ${e.message}")
-                                        } finally {
-                                            isExtractingBundle = false
+                                            )
                                         }
+                                        if (outBundle != null && outBundle.exists()) {
+                                            val copyTask = CopyTask(
+                                                sourceFiles = arrayListOf(LocalFileHolder(outBundle)),
+                                                deleteSourceFiles = false
+                                            ).apply {
+                                                setCustomTargetName(outBundle.absolutePath, "$cleanBaseFileName.apks")
+                                            }
+                                            globalClass.taskManager.addTask(copyTask)
+                                            showExtractOptionsDialog = false
+                                            onDismiss()
+                                        } else {
+                                            globalClass.showMsg("Failed to package .apks bundle")
+                                        }
+                                    } catch (e: Exception) {
+                                        logger.logError(e)
+                                        globalClass.showMsg("Extract failed: ${e.message}")
+                                    } finally {
+                                        isExtractingBundle = false
                                     }
-                                },
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.FolderZip,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = "APK Bundle (.apks)",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = "Fastest • Preserves original signatures ($cleanBaseFileName.apks)",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
                                 }
-                            }
-                        }
+                            },
+                        )
 
                         // Option 2: Merge into Standalone .apk
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    scope.launch {
-                                        isExtractingBundle = true
-                                        extractProgress = 0.1f
-                                        extractStatusText = "Packaging split APKs…"
-                                        try {
-                                            val mergedApk = withContext(Dispatchers.IO) {
-                                                val tempBundle = createApksBundleFile(
-                                                    apkPaths = app.allApkPaths,
-                                                    outputFileName = "${cleanBaseFileName}_temp.apks"
-                                                ) ?: return@withContext null
-                                                try {
-                                                    extractProgress = 0.45f
-                                                    extractStatusText = "Merging & signing into standalone APK…"
-                                                    val outDir = File(globalClass.cleanOnExitDir.file, "extracted_apps").apply { mkdirs() }
-                                                    val merged = ApkBundleInstaller.mergeAndSignBundle(tempBundle, outDir)
-                                                    if (merged != null && merged.exists()) {
-                                                        val targetFile = File(outDir, "$cleanBaseFileName.apk")
-                                                        if (targetFile.exists()) targetFile.delete()
-                                                        if (merged.renameTo(targetFile)) targetFile else merged
-                                                    } else null
-                                                } finally {
-                                                    tempBundle.delete()
-                                                }
+                        ExtractOptionCard(
+                            shape = segmentedCardShape(1, 3),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            icon = Icons.Rounded.Merge,
+                            title = "Merge to Single APK (.apk)",
+                            subtitle = "Merges & signs all splits into $cleanBaseFileName.apk",
+                            onClick = {
+                                scope.launch {
+                                    isExtractingBundle = true
+                                    extractProgress = 0.1f
+                                    extractStatusText = "Packaging split APKs…"
+                                    try {
+                                        val mergedApk = withContext(Dispatchers.IO) {
+                                            val tempBundle = createApksBundleFile(
+                                                apkPaths = app.allApkPaths,
+                                                outputFileName = "${cleanBaseFileName}_temp.apks"
+                                            ) ?: return@withContext null
+                                            try {
+                                                extractProgress = 0.45f
+                                                extractStatusText = "Merging & signing into standalone APK…"
+                                                val outDir = File(globalClass.cleanOnExitDir.file, "extracted_apps").apply { mkdirs() }
+                                                val merged = ApkBundleInstaller.mergeAndSignBundle(tempBundle, outDir)
+                                                if (merged != null && merged.exists()) {
+                                                    val targetFile = File(outDir, "$cleanBaseFileName.apk")
+                                                    if (targetFile.exists()) targetFile.delete()
+                                                    if (merged.renameTo(targetFile)) targetFile else merged
+                                                } else null
+                                            } finally {
+                                                tempBundle.delete()
                                             }
-                                            if (mergedApk != null && mergedApk.exists()) {
-                                                val copyTask = CopyTask(
-                                                    sourceFiles = arrayListOf(LocalFileHolder(mergedApk)),
-                                                    deleteSourceFiles = false
-                                                ).apply {
-                                                    setCustomTargetName(mergedApk.absolutePath, "$cleanBaseFileName.apk")
-                                                }
-                                                globalClass.taskManager.addTask(copyTask)
-                                                showExtractOptionsDialog = false
-                                                onDismiss()
-                                            } else {
-                                                globalClass.showMsg("Failed to merge split APKs")
-                                            }
-                                        } catch (e: Exception) {
-                                            logger.logError(e)
-                                            globalClass.showMsg("Merge failed: ${e.message}")
-                                        } finally {
-                                            isExtractingBundle = false
                                         }
+                                        if (mergedApk != null && mergedApk.exists()) {
+                                            val copyTask = CopyTask(
+                                                sourceFiles = arrayListOf(LocalFileHolder(mergedApk)),
+                                                deleteSourceFiles = false
+                                            ).apply {
+                                                setCustomTargetName(mergedApk.absolutePath, "$cleanBaseFileName.apk")
+                                            }
+                                            globalClass.taskManager.addTask(copyTask)
+                                            showExtractOptionsDialog = false
+                                            onDismiss()
+                                        } else {
+                                            globalClass.showMsg("Failed to merge split APKs")
+                                        }
+                                    } catch (e: Exception) {
+                                        logger.logError(e)
+                                        globalClass.showMsg("Merge failed: ${e.message}")
+                                    } finally {
+                                        isExtractingBundle = false
                                     }
-                                },
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Merge,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Merge to Single APK (.apk)",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = "Merges & signs all splits into $cleanBaseFileName.apk",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
                                 }
-                            }
-                        }
+                            },
+                        )
 
                         // Option 3: Extract Raw Split APK Files
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    val holders = app.allApkPaths
-                                        .map { File(it) }
-                                        .filter { it.exists() }
-                                        .map { LocalFileHolder(it) }
-                                    if (holders.isNotEmpty()) {
-                                        val copyTask = CopyTask(
-                                            sourceFiles = ArrayList(holders),
-                                            deleteSourceFiles = false
-                                        ).apply {
-                                            setCustomTargetName(app.path, "${cleanBaseFileName}_base.apk")
-                                        }
-                                        globalClass.taskManager.addTask(copyTask)
-                                        showExtractOptionsDialog = false
-                                        onDismiss()
+                        ExtractOptionCard(
+                            shape = segmentedCardShape(2, 3),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            icon = Icons.Rounded.Archive,
+                            title = "Individual Split APKs (${app.allApkPaths.size} files)",
+                            subtitle = "Copy base.apk and all split_*.apk files separately",
+                            onClick = {
+                                val holders = app.allApkPaths
+                                    .map { File(it) }
+                                    .filter { it.exists() }
+                                    .map { LocalFileHolder(it) }
+                                if (holders.isNotEmpty()) {
+                                    val copyTask = CopyTask(
+                                        sourceFiles = ArrayList(holders),
+                                        deleteSourceFiles = false
+                                    ).apply {
+                                        setCustomTargetName(app.path, "${cleanBaseFileName}_base.apk")
                                     }
-                                },
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Archive,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Individual Split APKs (${app.allApkPaths.size} files)",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = "Copy base.apk and all split_*.apk files separately",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    globalClass.taskManager.addTask(copyTask)
+                                    showExtractOptionsDialog = false
+                                    onDismiss()
                                 }
-                            }
-                        }
+                            },
+                        )
                     }
                 }
             },
@@ -390,7 +319,7 @@ fun AppInfoBottomSheet(
                 AsyncImage(
                     modifier = Modifier
                         .size(64.dp)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(MaterialTheme.shapes.medium),
                     model = app.path,
                     filterQuality = FilterQuality.Low,
                     error = painterResource(id = R.drawable.apk_file_placeholder),
@@ -398,12 +327,9 @@ fun AppInfoBottomSheet(
                     contentDescription = null
                 )
                 Space(size = 12.dp)
-                Text(
+                SheetTitle(
                     text = app.name,
-                    style = MaterialTheme.typography.headlineSmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
                 )
                 Space(size = 4.dp)
                 Text(
@@ -507,143 +433,103 @@ fun AppInfoBottomSheet(
             Space(size = 16.dp)
 
             // Tab Buttons
-            PrimaryScrollableTabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = Color.Transparent
-            ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text(stringResource(R.string.details)) }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text(stringResource(R.string.advance)) }
-                )
-                Tab(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    text = { Text(stringResource(R.string.permissions)) }
-                )
-            }
+            SegmentedPicker(
+                labels = listOf(
+                    stringResource(R.string.details),
+                    stringResource(R.string.advance),
+                    stringResource(R.string.permissions),
+                ),
+                selectedIndex = selectedTab,
+                onSelectIndex = { selectedTab = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             Space(size = 16.dp)
 
             // Tab Content
             when (selectedTab) {
                 0 -> {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        item {
-                            InfoCard(
-                                title = stringResource(R.string.version),
-                                value = "${app.versionName} (${app.versionCode})",
-                                icon = Icons.Rounded.Info
-                            )
-                        }
-                        item {
-                            InfoCard(
-                                title = stringResource(R.string.size),
-                                value = if (app.isSplitApp) {
+                    val detailItems = buildList {
+                        add(AppInfoEntry(stringResource(R.string.version), "${app.versionName} (${app.versionCode})", Icons.Rounded.Info))
+                        add(
+                            AppInfoEntry(
+                                stringResource(R.string.size),
+                                if (app.isSplitApp) {
                                     "${app.size.toFormattedSize()} (${app.allApkPaths.size} split APKs)"
                                 } else {
                                     app.size.toFormattedSize()
                                 },
-                                icon = Icons.Rounded.Memory
+                                Icons.Rounded.Memory
                             )
-                        }
+                        )
                         if (app.category.isNotEmpty()) {
-                            item {
-                                InfoCard(
-                                    title = stringResource(R.string.category),
-                                    value = app.category,
-                                    icon = Icons.Rounded.Category
-                                )
-                            }
+                            add(AppInfoEntry(stringResource(R.string.category), app.category, Icons.Rounded.Category))
                         }
-                        item {
+                        add(AppInfoEntry(stringResource(R.string.install_date), app.installDate.time.toFormattedDate(), Icons.Rounded.CalendarMonth))
+                        add(AppInfoEntry(stringResource(R.string.last_update), app.lastUpdateDate.time.toFormattedDate(), Icons.Rounded.Update))
+                    }
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
+                    ) {
+                        itemsIndexed(detailItems) { index, info ->
                             InfoCard(
-                                title = stringResource(R.string.install_date),
-                                value = app.installDate.time.toFormattedDate(),
-                                icon = Icons.Rounded.CalendarMonth
-                            )
-                        }
-                        item {
-                            InfoCard(
-                                title = stringResource(R.string.last_update),
-                                value = app.lastUpdateDate.time.toFormattedDate(),
-                                icon = Icons.Rounded.Update
+                                title = info.title,
+                                value = info.value,
+                                icon = info.icon,
+                                maxLines = info.maxLines,
+                                shape = segmentedCardShape(index, detailItems.size),
                             )
                         }
                     }
                 }
 
                 1 -> {
+                    val advanceItems = buildList {
+                        add(AppInfoEntry(stringResource(R.string.target_sdk), app.targetSdkVersion.toString(), Icons.Rounded.Android))
+                        add(
+                            AppInfoEntry(
+                                stringResource(R.string.minimum_sdk),
+                                if (app.minSdkVersion > 0) app.minSdkVersion.toString() else stringResource(R.string.unknown),
+                                Icons.Rounded.Code
+                            )
+                        )
+                        add(AppInfoEntry(stringResource(R.string.uid), app.uid.toString(), Icons.Rounded.Security))
+                        add(AppInfoEntry(stringResource(R.string.data_directory), app.dataDir, Icons.Rounded.Folder))
+                        add(AppInfoEntry(stringResource(R.string.apk_path), app.path, Icons.Rounded.DataUsage))
+                        if (app.isSplitApp) {
+                            add(
+                                AppInfoEntry(
+                                    "Split APKs (${app.splitPaths.size})",
+                                    app.splitPaths.joinToString("\n") { File(it).name },
+                                    Icons.Rounded.FolderZip,
+                                    maxLines = 10
+                                )
+                            )
+                        }
+                        add(
+                            AppInfoEntry(
+                                stringResource(R.string.debug_mode),
+                                if (app.debuggable) stringResource(R.string.enabled) else stringResource(R.string.disabled),
+                                Icons.Rounded.BugReport
+                            )
+                        )
+                    }
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                     ) {
-                        item {
+                        itemsIndexed(advanceItems) { index, info ->
                             InfoCard(
-                                title = stringResource(R.string.target_sdk),
-                                value = app.targetSdkVersion.toString(),
-                                icon = Icons.Rounded.Android
-                            )
-                        }
-                        item {
-                            InfoCard(
-                                title = stringResource(R.string.minimum_sdk),
-                                value = if (app.minSdkVersion > 0) app.minSdkVersion.toString() else stringResource(
-                                    R.string.unknown
-                                ),
-                                icon = Icons.Rounded.Code
-                            )
-                        }
-                        item {
-                            InfoCard(
-                                title = stringResource(R.string.uid),
-                                value = app.uid.toString(),
-                                icon = Icons.Rounded.Security
-                            )
-                        }
-                        item {
-                            InfoCard(
-                                title = stringResource(R.string.data_directory),
-                                value = app.dataDir,
-                                icon = Icons.Rounded.Folder
-                            )
-                        }
-                        item {
-                            InfoCard(
-                                title = stringResource(R.string.apk_path),
-                                value = app.path,
-                                icon = Icons.Rounded.DataUsage
-                            )
-                        }
-                        if (app.isSplitApp) {
-                            item {
-                                InfoCard(
-                                    title = "Split APKs (${app.splitPaths.size})",
-                                    value = app.splitPaths.joinToString("\n") { File(it).name },
-                                    icon = Icons.Rounded.FolderZip,
-                                    maxLines = 10
-                                )
-                            }
-                        }
-                        item {
-                            InfoCard(
-                                title = stringResource(R.string.debug_mode),
-                                value = if (app.debuggable) stringResource(R.string.enabled) else stringResource(
-                                    R.string.disabled
-                                ),
-                                icon = Icons.Rounded.BugReport
+                                title = info.title,
+                                value = info.value,
+                                icon = info.icon,
+                                maxLines = info.maxLines,
+                                shape = segmentedCardShape(index, advanceItems.size),
                             )
                         }
                     }
@@ -680,22 +566,25 @@ fun AppInfoBottomSheet(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f)
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                     ) {
                         item {
                             Text(
                                 text = stringResource(R.string.permissions),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMediumEmphasized,
                                 modifier = Modifier.padding(bottom = 8.dp)
                             )
                         }
-                        items(loadedPermissions) { permission ->
+                        itemsIndexed(loadedPermissions) { index, permission ->
+                            val permShape = segmentedCardShape(index, loadedPermissions.size)
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 2.dp),
+                                    .clipSegmented(permShape),
+                                shape = permShape,
                                 colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer
                                 )
                             ) {
                                 Text(
@@ -796,17 +685,81 @@ private fun createApksBundleFile(
     }
 }
 
+private data class AppInfoEntry(
+    val title: String,
+    val value: String,
+    val icon: ImageVector,
+    val maxLines: Int = 2,
+)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ExtractOptionCard(
+    shape: RoundedCornerShape,
+    containerColor: Color,
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressMorphClip(
+                interactionSource = interactionSource,
+                shape = shape,
+                pressedRadius = 12.dp,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick,
+            ),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = containerColor)
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun InfoCard(
     title: String,
     value: String,
     icon: ImageVector,
-    maxLines: Int = 2
+    maxLines: Int = 2,
+    shape: RoundedCornerShape = segmentedCardShape(0, 1),
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clipSegmented(shape),
+        shape = shape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
         Row(

@@ -23,17 +23,13 @@ import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -55,10 +51,13 @@ import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.common.block
 import com.techflyers.compose.file.explorer.common.emptyString
 import com.techflyers.compose.file.explorer.common.isNot
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
+import com.techflyers.compose.file.explorer.common.ui.SegmentedPicker
 import com.techflyers.compose.file.explorer.common.ui.Space
 import com.techflyers.compose.file.explorer.screen.main.tab.apps.AppsTab
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppsTabContentView(tab: AppsTab) {
     var showSortMenu by remember { mutableStateOf(false) }
@@ -146,30 +145,24 @@ fun AppsTabContentView(tab: AppsTab) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Filter Segments
-                SingleChoiceSegmentedButtonRow(
+                val userAppsLabel = stringResource(R.string.user_apps)
+                val systemAppsLabel = stringResource(R.string.system_apps)
+                val allAppsLabel = stringResource(R.string.all)
+                SegmentedPicker(
+                    items = listOf(0, 1, 2),
+                    selected = tab.selectedChoice,
+                    onSelect = { tab.selectedChoice = it },
+                    label = { choice ->
+                        when (choice) {
+                            0 -> userAppsLabel
+                            1 -> systemAppsLabel
+                            else -> allAppsLabel
+                        }
+                    },
                     modifier = Modifier
                         .weight(1f)
-                        .padding(start = 16.dp)
-                ) {
-                    SegmentedButton(
-                        selected = tab.selectedChoice == 0,
-                        onClick = { tab.selectedChoice = 0 },
-                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
-                        label = { Text(stringResource(R.string.user_apps)) }
-                    )
-                    SegmentedButton(
-                        selected = tab.selectedChoice == 1,
-                        onClick = { tab.selectedChoice = 1 },
-                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
-                        label = { Text(stringResource(R.string.system_apps)) }
-                    )
-                    SegmentedButton(
-                        selected = tab.selectedChoice == 2,
-                        onClick = { tab.selectedChoice = 2 },
-                        shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
-                        label = { Text(stringResource(R.string.all)) }
-                    )
-                }
+                        .padding(start = 16.dp),
+                )
 
                 Space(size = 8.dp)
 
@@ -187,38 +180,28 @@ fun AppsTabContentView(tab: AppsTab) {
                         )
                     }
 
-                    DropdownMenu(
+                    val sortOptions = listOf(
+                        AppsTab.SortOption.NAME to R.string.name,
+                        AppsTab.SortOption.SIZE to R.string.size,
+                        AppsTab.SortOption.INSTALL_DATE to R.string.install_date,
+                        AppsTab.SortOption.UPDATE_DATE to R.string.update_date,
+                    )
+                    SegmentedDropdownMenu(
                         expanded = showSortMenu,
                         onDismissRequest = { showSortMenu = false }
                     ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.name)) },
-                            onClick = {
-                                tab.sortOption = AppsTab.SortOption.NAME
-                                showSortMenu = false
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.size)) },
-                            onClick = {
-                                tab.sortOption = AppsTab.SortOption.SIZE
-                                showSortMenu = false
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.install_date)) },
-                            onClick = {
-                                tab.sortOption = AppsTab.SortOption.INSTALL_DATE
-                                showSortMenu = false
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.update_date)) },
-                            onClick = {
-                                tab.sortOption = AppsTab.SortOption.UPDATE_DATE
-                                showSortMenu = false
-                            }
-                        )
+                        sortOptions.forEachIndexed { index, (option, labelRes) ->
+                            SegmentedDropdownMenuItem(
+                                text = { Text(stringResource(labelRes)) },
+                                selected = tab.sortOption == option,
+                                onClick = {
+                                    tab.sortOption = option
+                                    showSortMenu = false
+                                },
+                                index = index,
+                                count = sortOptions.size,
+                            )
+                        }
                     }
                 }
             }
@@ -300,9 +283,8 @@ fun AppsTabContentView(tab: AppsTab) {
             visible = tab.isLoading || tab.isSearching,
             modifier = Modifier.align(Alignment.Center)
         ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(48.dp),
-                color = MaterialTheme.colorScheme.primary
+            ContainedLoadingIndicator(
+                modifier = Modifier.size(48.dp)
             )
         }
     }

@@ -32,13 +32,20 @@ class RootFileHolder : ContentHolder() {
 
     override suspend fun listContent(): ArrayList<out ContentHolder> {
         val content = ArrayList<ContentHolder>()
+        val seenPaths = HashSet<String>()
 
         virtualRootContent.forEach { item ->
             File(item).let { file ->
                 if (file.exists()) {
-                    content.add(LocalFileHolder(file))
+                    val holder = LocalFileHolder(file)
+                    if (seenPaths.add(holder.uniquePath)) {
+                        content.add(holder)
+                    }
                 } else if (com.techflyers.compose.file.explorer.screen.main.tab.files.shizuku.ShizukuManager.isPrivileged) {
-                    content.add(com.techflyers.compose.file.explorer.screen.main.tab.files.shizuku.ShizukuFileHolder.fromPath(item))
+                    val holder = com.techflyers.compose.file.explorer.screen.main.tab.files.shizuku.ShizukuFileHolder.fromPath(item)
+                    if (seenPaths.add(holder.uniquePath)) {
+                        content.add(holder)
+                    }
                 }
             }
         }
@@ -48,7 +55,7 @@ class RootFileHolder : ContentHolder() {
             val rootHolder = com.techflyers.compose.file.explorer.screen.main.tab.files.shizuku.ShizukuFileHolder.fromPath("/")
             try {
                 rootHolder.listContent().forEach { item ->
-                    if (content.none { it.displayName == item.displayName }) {
+                    if (seenPaths.add(item.uniquePath) && content.none { it.displayName == item.displayName }) {
                         content.add(item)
                     }
                 }

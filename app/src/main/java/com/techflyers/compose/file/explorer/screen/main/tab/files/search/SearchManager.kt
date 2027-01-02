@@ -44,6 +44,8 @@ import java.util.regex.Pattern
 class SearchManager {
     var searchQuery by mutableStateOf(emptyString)
     var searchOptions by mutableStateOf(SearchOptions())
+    /** Isolated from [searchOptions] so toggling scope does not recompose the full search dialog. */
+    var searchScope by mutableStateOf(SearchScope.CURRENT_AND_SUBDIRS)
     var isSearching by mutableStateOf(false)
     var searchProgress by mutableFloatStateOf(0f)
     var currentSearchingFile by mutableStateOf(emptyString)
@@ -277,7 +279,7 @@ class SearchManager {
                     }
                 } else null
 
-                val scope = searchOptions.searchScope
+                val scope = searchScope
                 if (tab.activeFolder is VirtualFileHolder) {
                     val snapshot = withContext(Dispatchers.Main) { tab.activeFolderContent.toList() }
                     searchInList(snapshot, searchPattern)

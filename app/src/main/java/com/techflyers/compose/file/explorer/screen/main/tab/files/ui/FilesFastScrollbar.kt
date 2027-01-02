@@ -1,6 +1,8 @@
 package com.techflyers.compose.file.explorer.screen.main.tab.files.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -203,17 +205,22 @@ fun FilesFastScrollbar(
                         }
                     }
             ) {
+                val thumbWidthDp by animateDpAsState(
+                    targetValue = if (isDragging) 6.dp else 4.dp,
+                    animationSpec = tween(150),
+                    label = "filesFastScrollbarWidth"
+                )
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(end = 4.dp)
+                        .padding(end = 3.dp)
                         .offset { IntOffset(0, thumbOffsetY) }
-                        .width(if (isDragging) 10.dp else 6.dp)
+                        .width(thumbWidthDp)
                         .height(thumbHeightDp)
-                        .clip(RoundedCornerShape(50))
+                        .clip(CircleShape)
                         .background(
                             if (isDragging) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                         )
                 )
             }

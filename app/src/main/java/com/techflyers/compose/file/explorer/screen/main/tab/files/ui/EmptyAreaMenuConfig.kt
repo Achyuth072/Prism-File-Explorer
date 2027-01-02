@@ -1,43 +1,62 @@
 package com.techflyers.compose.file.explorer.screen.main.tab.files.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Tab
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
+import com.techflyers.compose.file.explorer.R
+import com.techflyers.compose.file.explorer.common.ui.BottomSheetDialog
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.SheetTitle
+import com.techflyers.compose.file.explorer.common.ui.Space
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 enum class EmptyAreaAction(
     val id: String,
@@ -78,6 +97,7 @@ enum class EmptyAreaAction(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CustomizeEmptyAreaMenuDialog(
     onDismiss: () -> Unit
@@ -104,81 +124,131 @@ fun CustomizeEmptyAreaMenuDialog(
         globalClass.preferencesManager.emptyAreaMenuHidden = hiddenSet.joinToString(",")
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Customize Empty-Area Context Menu") },
-        text = {
-            LazyColumn(
+    BottomSheetDialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 20.dp)
+        ) {
+            SheetTitle(
+                text = "Customize Empty-Area Context Menu",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(horizontal = 20.dp)
+            )
+
+            Space(12.dp)
+
+            val listState = rememberLazyListState()
+            val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
+                currentOrder.add(to.index, currentOrder.removeAt(from.index))
+                persist()
+            }
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap),
+                contentPadding = PaddingValues(bottom = 8.dp)
             ) {
                 itemsIndexed(currentOrder, key = { _, item -> item.id }) { index, item ->
                     val isVisible = item.id !in hiddenSet
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = isVisible,
-                            onCheckedChange = { checked ->
-                                if (checked) hiddenSet.remove(item.id) else hiddenSet.add(item.id)
-                                persist()
-                            }
+                    val shape = segmentedCardShape(index, currentOrder.size)
+                    ReorderableItem(reorderableState, key = item.id) { isDragging ->
+                        val bgAnim by animateColorAsState(
+                            targetValue = if (isDragging) {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                            label = "emptyAreaMenuDragBg"
                         )
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 8.dp)
-                        )
-                        Text(
-                            text = item.title,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(
-                            enabled = index > 0,
-                            onClick = {
-                                val prev = currentOrder.removeAt(index)
-                                currentOrder.add(index - 1, prev)
-                                persist()
-                            }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clipSegmented(shape)
+                                .background(bgAnim)
+                                .padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Move up")
-                        }
-                        IconButton(
-                            enabled = index < currentOrder.lastIndex,
-                            onClick = {
-                                val next = currentOrder.removeAt(index)
-                                currentOrder.add(index + 1, next)
-                                persist()
+                            IconButton(
+                                modifier = Modifier.longPressDraggableHandle(),
+                                onClick = {}
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.DragHandle,
+                                    contentDescription = "Reorder",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                        ) {
-                            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move down")
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = if (isVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            )
+                            Space(12.dp)
+                            Text(
+                                text = item.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isVisible) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            Space(8.dp)
+                            Switch(
+                                checked = isVisible,
+                                onCheckedChange = { checked ->
+                                    if (checked) hiddenSet.remove(item.id) else hiddenSet.add(item.id)
+                                    persist()
+                                }
+                            )
                         }
                     }
                 }
             }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = {
-                    currentOrder.clear()
-                    currentOrder.addAll(EmptyAreaAction.entries)
-                    hiddenSet.clear()
-                    persist()
-                }
+
+            Space(8.dp)
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            )
+            Space(8.dp)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Reset")
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Done")
+                TextButton(
+                    onClick = {
+                        currentOrder.clear()
+                        currentOrder.addAll(EmptyAreaAction.entries)
+                        hiddenSet.clear()
+                        persist()
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.RestartAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Space(6.dp)
+                    Text(stringResource(R.string.reset))
+                }
+                FilledTonalButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.close))
+                }
             }
         }
-    )
+    }
 }

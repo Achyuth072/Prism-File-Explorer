@@ -1,35 +1,40 @@
 package com.techflyers.compose.file.explorer.screen.main.tab.files.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,10 +44,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.os.Environment
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
+import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.screen.main.tab.files.FilesTab
 import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.ContentHolder
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +72,7 @@ private data class DirectoryTreeRow(
  * Collapsible directory tree view for [FilesTab] (#142).
  * Supports switching between all folders (lazy-loaded) and only folders already browsed in this tab.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DirectoryTreeView(
     tab: FilesTab,
@@ -185,7 +196,21 @@ fun DirectoryTreeView(
         out
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    val internalStoragePath = remember { Environment.getExternalStorageDirectory().absolutePath }
+    val internalStorageLabel = stringResource(R.string.internal_storage)
+    val motionScheme = MaterialTheme.motionScheme
+    val toggleColors = ToggleButtonDefaults.colors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -201,20 +226,34 @@ fun DirectoryTreeView(
             )
             Text(
                 text = "Folder Tree",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelLargeEmphasized,
                 modifier = Modifier.weight(1f)
             )
-            FilterChip(
-                selected = !visitedOnly,
-                onClick = { tab.treeVisitedOnly = false },
-                label = { Text("All folders", style = MaterialTheme.typography.labelSmall) }
-            )
-            FilterChip(
-                selected = visitedOnly,
-                onClick = { tab.treeVisitedOnly = true },
-                label = { Text("Browsed", style = MaterialTheme.typography.labelSmall) }
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ToggleButton(
+                    checked = !visitedOnly,
+                    onCheckedChange = { if (it) tab.treeVisitedOnly = false },
+                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                    colors = toggleColors,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.heightIn(min = 32.dp),
+                ) {
+                    Text("All folders", style = MaterialTheme.typography.labelSmall)
+                }
+                ToggleButton(
+                    checked = visitedOnly,
+                    onCheckedChange = { if (it) tab.treeVisitedOnly = true },
+                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                    colors = toggleColors,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.heightIn(min = 32.dp),
+                ) {
+                    Text("Browsed", style = MaterialTheme.typography.labelSmall)
+                }
+            }
             IconButton(
                 onClick = { tab.isTreeViewEnabled = false },
                 modifier = Modifier.size(28.dp)
@@ -226,36 +265,58 @@ fun DirectoryTreeView(
                 )
             }
         }
-        HorizontalDivider(thickness = 0.5.dp)
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        )
 
+        val floatingBottomPadding = rememberFloatingBottomBarPadding(tab)
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(bottom = floatingBottomPadding),
         ) {
             items(rows, key = { it.holder.uniquePath }) { row ->
                 val indentDp = (row.depth * 18).dp
+                val rowBackground by animateColorAsState(
+                    targetValue = if (row.isCurrent) {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    } else {
+                        Color.Transparent
+                    },
+                    animationSpec = motionScheme.fastEffectsSpec(),
+                    label = "treeRowBackground"
+                )
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (row.isExpanded) 90f else 0f,
+                    animationSpec = motionScheme.fastSpatialSpec(),
+                    label = "treeChevronRotation"
+                )
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            if (row.isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                            else MaterialTheme.colorScheme.surface.copy(alpha = 0f)
+                        .animateItem(
+                            fadeInSpec = motionScheme.fastEffectsSpec(),
+                            placementSpec = motionScheme.defaultSpatialSpec(),
+                            fadeOutSpec = motionScheme.fastEffectsSpec(),
                         )
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(rowBackground)
                         .clickable {
                             tab.openFolder(row.holder)
                         }
-                        .padding(start = indentDp + 4.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                        .padding(start = indentDp + 4.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (row.isLoading) {
                         Box(
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(48.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                            LoadingIndicator(modifier = Modifier.size(18.dp))
                         }
                     } else if (row.canExpand) {
                         IconButton(
@@ -267,17 +328,18 @@ fun DirectoryTreeView(
                                     scope.launch { loadChildren(row.holder) }
                                 }
                             },
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
-                                imageVector = if (row.isExpanded) Icons.Rounded.KeyboardArrowDown
-                                else Icons.Rounded.KeyboardArrowRight,
+                                imageVector = Icons.Rounded.KeyboardArrowRight,
                                 contentDescription = if (row.isExpanded) "Collapse" else "Expand",
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .graphicsLayer { rotationZ = chevronRotation }
                             )
                         }
                     } else {
-                        Spacer(modifier = Modifier.width(28.dp))
+                        Spacer(modifier = Modifier.width(48.dp))
                     }
 
                     Icon(
@@ -287,10 +349,18 @@ fun DirectoryTreeView(
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
+                    val displayName = if (
+                        row.holder.uniquePath == internalStoragePath ||
+                        row.holder.uniquePath == "/storage/emulated/0"
+                    ) {
+                        internalStorageLabel
+                    } else {
+                        row.holder.displayName
+                    }
                     Text(
-                        text = row.holder.displayName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (row.isCurrent) FontWeight.SemiBold else FontWeight.Normal,
+                        text = displayName,
+                        style = MaterialTheme.typography.bodyMediumEmphasized,
+                        fontWeight = if (row.isCurrent) FontWeight.SemiBold else FontWeight.Medium,
                         color = if (row.isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

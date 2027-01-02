@@ -8,12 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -214,7 +214,7 @@ fun FileIcon(
     Box(
         modifier = Modifier
             .size(iconSize.dp)
-            .clip(RoundedCornerShape(4.dp))
+            .clip(MaterialTheme.shapes.extraSmall)
             .then(if (onClickListener != null) Modifier.clickable { onClickListener() } else Modifier)
             .graphicsLayer { alpha = if (contentHolder.isHidden()) 0.4f else 1f },
     ) {
@@ -279,7 +279,7 @@ fun ItemRowIcon(
 
     val modifier = Modifier
         .size(iconSize.dp)
-        .clip(RoundedCornerShape(4.dp))
+        .clip(MaterialTheme.shapes.extraSmall)
         .then(if (onClickListener != null) Modifier.clickable { onClickListener() } else Modifier)
 
     AsyncImage(

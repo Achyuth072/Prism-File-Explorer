@@ -1,5 +1,6 @@
 package com.techflyers.compose.file.explorer.screen.main.tab.home.ui
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +14,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import com.techflyers.compose.file.explorer.common.ui.ExpressiveBackButton
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.pressMorphClip
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -70,7 +78,7 @@ import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeLayoutSettingsScreen(
     onBackClick: (List<HomeSectionConfig>) -> Unit
@@ -118,17 +126,11 @@ fun HomeLayoutSettingsScreen(
                     title = {
                         Text(
                             text = stringResource(R.string.customize_home_layout),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.headlineSmallEmphasized,
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = { onBackClick(sections) }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = null
-                            )
-                        }
+                        ExpressiveBackButton(onClick = { onBackClick(sections) })
                     },
                     actions = {
                         IconButton(
@@ -157,11 +159,26 @@ fun HomeLayoutSettingsScreen(
                     .padding(vertical = 16.dp)
             ) {
                 // Pinned items row/tile toggle
+                val toggleInteractionSource = remember { MutableInteractionSource() }
+                val toggleShape = segmentedCardShape(0, 1)
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .padding(bottom = 12.dp),
+                        .padding(bottom = 12.dp)
+                        .pressMorphClip(
+                            interactionSource = toggleInteractionSource,
+                            shape = toggleShape,
+                            pressedRadius = 12.dp,
+                        )
+                        .clickable(
+                            interactionSource = toggleInteractionSource,
+                            indication = LocalIndication.current,
+                        ) {
+                            globalClass.preferencesManager.pinnedFilesAsRows =
+                                !globalClass.preferencesManager.pinnedFilesAsRows
+                        },
+                    shape = toggleShape,
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer
                     )
@@ -169,14 +186,13 @@ fun HomeLayoutSettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Pinned items as rows",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
+                                style = MaterialTheme.typography.titleSmallEmphasized,
                             )
                             Text(
                                 text = "Show pinned items as full-width rows instead of category tiles",
@@ -196,9 +212,9 @@ fun HomeLayoutSettingsScreen(
                     state = lazyListState,
                     modifier = Modifier
                         .fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                 ) {
-                    items(sections, key = { it.id }) { section ->
+                    itemsIndexed(sections, key = { _, item -> item.id }) { index, section ->
                         ReorderableItem(
                             state = reorderableState,
                             key = section.id
@@ -207,9 +223,12 @@ fun HomeLayoutSettingsScreen(
                                 reorderableScope = this,
                                 section = section,
                                 isDragging = isDragging,
+                                cardShape = segmentedCardShape(index, sections.size),
                                 onToggle = { enabled ->
-                                    val index = sections.indexOf(section)
-                                    sections[index] = section.copy(isEnabled = enabled)
+                                    val currentIndex = sections.indexOf(section)
+                                    if (currentIndex >= 0) {
+                                        sections[currentIndex] = section.copy(isEnabled = enabled)
+                                    }
                                     if (section.id == HomeSectionIds.SEARCH_BAR) {
                                         globalClass.preferencesManager.hideHomeSearchBar = !enabled
                                     }
@@ -223,40 +242,53 @@ fun HomeLayoutSettingsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeSectionItem(
     reorderableScope: ReorderableCollectionItemScope,
     section: HomeSectionConfig,
     isDragging: Boolean,
+    cardShape: RoundedCornerShape = segmentedCardShape(0, 1),
     onToggle: (Boolean) -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(12.dp)),
+            .pressMorphClip(
+                interactionSource = interactionSource,
+                shape = cardShape,
+                pressedRadius = 12.dp,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+            ) { onToggle(!section.isEnabled) },
+        shape = cardShape,
         colors = CardDefaults.cardColors(
             containerColor = if (isDragging)
-                MaterialTheme.colorScheme.surfaceVariant
+                MaterialTheme.colorScheme.surfaceContainerHigh
             else
-                MaterialTheme.colorScheme.surface
+                MaterialTheme.colorScheme.surfaceContainer
         ),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = if (isDragging) 8.dp else 2.dp
+            defaultElevation = if (isDragging) 4.dp else 0.dp
         )
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Section icon
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(44.dp)
                     .background(
                         color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = MaterialTheme.shapes.medium
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -264,11 +296,11 @@ fun HomeSectionItem(
                     imageVector = section.type.getIcon(),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
             // Section info
             Column(
@@ -276,8 +308,7 @@ fun HomeSectionItem(
             ) {
                 Text(
                     text = section.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                 )
                 Text(
                     text = section.type.getDescription(),

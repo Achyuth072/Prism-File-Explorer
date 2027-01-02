@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ViewList
@@ -165,7 +165,7 @@ import com.techflyers.compose.file.explorer.common.ui.DialogStatusBar
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ColumnScope.HomeTabContentView(tab: HomeTab) {
     val mainActivityManager = globalClass.mainActivityManager
@@ -281,15 +281,15 @@ fun ColumnScope.HomeTabContentView(tab: HomeTab) {
                             .padding(horizontal = 12.dp)
                             .padding(top = 4.dp)
                             .background(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow
+                                shape = MaterialTheme.shapes.medium,
+                                color = MaterialTheme.colorScheme.surfaceContainer
                             )
                             .border(
                                 width = 0.5.dp,
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                shape = RoundedCornerShape(12.dp)
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                                shape = MaterialTheme.shapes.medium
                             )
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(MaterialTheme.shapes.medium)
                             .clickable { tab.showSearchDialog = true }
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -440,6 +440,7 @@ fun ColumnScope.HomeTabContentView(tab: HomeTab) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PinnedFilesSection(
     tab: HomeTab,
@@ -471,8 +472,8 @@ fun PinnedFilesSection(
         ) {
             Text(
                 text = stringResource(R.string.pinned_files),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
             )
 
             var showReorderDialog by remember { mutableStateOf(false) }
@@ -543,7 +544,7 @@ fun PinnedFilesSection(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(MaterialTheme.shapes.medium)
                                 .combinedClickable(
                                     onLongClickLabel = stringResource(R.string.customize_pinned_item),
                                     onLongClick = { editTarget = item },
@@ -560,8 +561,8 @@ fun PinnedFilesSection(
                                         }
                                     }
                                 ),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            shape = RoundedCornerShape(12.dp)
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = MaterialTheme.shapes.medium
                         ) {
                             Row(
                                 modifier = Modifier
@@ -713,6 +714,7 @@ fun PinnedFilesSection(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RecentFilesSection(
     tab: HomeTab,
@@ -742,8 +744,8 @@ private fun RecentFilesSection(
         ) {
             Text(
                 text = stringResource(R.string.recent_files),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
             )
             AnimatedVisibility(visible = isUpdatingInBackground) {
                 com.techflyers.compose.file.explorer.common.ui.FluidPercentProgressPill(
@@ -800,15 +802,15 @@ private fun RecentFilesSection(
                         .size(110.dp, 140.dp)
                         .padding(horizontal = 6.dp)
                         .background(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceContainer
                         )
                         .border(
                             width = 0.5.dp,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            shape = RoundedCornerShape(8.dp)
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            shape = MaterialTheme.shapes.medium
                         )
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(MaterialTheme.shapes.medium)
                         .combinedClickable(
                             onClick = {
                                 val prefsHome = globalClass.preferencesManager
@@ -916,6 +918,7 @@ private fun RecentFilesSection(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CategoriesSection(
     tab: HomeTab
@@ -932,8 +935,8 @@ private fun CategoriesSection(
     ) {
         Text(
             text = stringResource(R.string.categories),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            style = MaterialTheme.typography.titleMediumEmphasized,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1017,14 +1020,15 @@ private fun HomeCategoryTile(
     val tileModifier = modifier
         .padding(4.dp)
         .background(
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainer
         )
         .border(
             width = 0.5.dp,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            shape = RoundedCornerShape(8.dp)
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+            shape = MaterialTheme.shapes.medium
         )
+        .clip(MaterialTheme.shapes.medium)
         .clickable { category.onClick() }
         .padding(8.dp)
 
@@ -1061,14 +1065,15 @@ private fun HomeTile(
         modifier = modifier
             .padding(4.dp)
             .background(
-                shape = RoundedCornerShape(8.dp),
-                color = accent?.copy(alpha = 0.15f) ?: MaterialTheme.colorScheme.surfaceContainerLow
+                shape = MaterialTheme.shapes.medium,
+                color = accent?.copy(alpha = 0.15f) ?: MaterialTheme.colorScheme.surfaceContainer
             )
             .border(
                 width = 0.5.dp,
-                color = accent?.copy(alpha = 0.5f) ?: MaterialTheme.colorScheme.surfaceContainerHighest,
-                shape = RoundedCornerShape(8.dp)
+                color = accent?.copy(alpha = 0.5f) ?: MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                shape = MaterialTheme.shapes.medium
             )
+            .clip(MaterialTheme.shapes.medium)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel)
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1083,6 +1088,7 @@ private fun HomeTile(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StorageSection(
     mainActivityManager: MainActivityManager
@@ -1098,8 +1104,8 @@ private fun StorageSection(
                 .padding(horizontal = 12.dp)
                 .padding(top = 12.dp),
             text = stringResource(R.string.storage),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            style = MaterialTheme.typography.titleMediumEmphasized,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
         )
 
         Column(
@@ -1107,15 +1113,15 @@ private fun StorageSection(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
                 .background(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainer
                 )
                 .border(
                     width = 0.5.dp,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    shape = RoundedCornerShape(12.dp)
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    shape = MaterialTheme.shapes.medium
                 )
-                .clip(RoundedCornerShape(12.dp))
+                .clip(MaterialTheme.shapes.medium)
         ) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             storageList.forEachIndexed { index, device ->
@@ -1130,7 +1136,10 @@ private fun StorageSection(
                 ) {
                     mainActivityManager.openStorageDevice(ctx, device)
                 }
-                HorizontalDivider(thickness = 0.5.dp)
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                )
             }
             Row(
                 modifier = Modifier
@@ -1173,15 +1182,15 @@ private fun BookmarksSection(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
                 .background(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainer
                 )
                 .border(
                     width = 0.5.dp,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    shape = RoundedCornerShape(12.dp)
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    shape = MaterialTheme.shapes.medium
                 )
-                .clip(RoundedCornerShape(12.dp))
+                .clip(MaterialTheme.shapes.medium)
         ) {
             SimpleNewTabViewItem(
                 title = stringResource(R.string.bookmarks),
@@ -1258,11 +1267,11 @@ private fun CustomizeTileDialog(
             modifier = Modifier
                 .padding(4.dp)
                 .size(44.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .border(
                     width = if (selected) 2.dp else 0.5.dp,
                     color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = MaterialTheme.shapes.medium
                 )
                 .clickable(onClickLabel = label, onClick = onClick)
                 .semantics { contentDescription = label; this.selected = selected },
@@ -1349,15 +1358,15 @@ private fun RecycleBinSection(
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
             .background(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainer
             )
             .border(
                 width = 0.5.dp,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                shape = RoundedCornerShape(12.dp)
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                shape = MaterialTheme.shapes.medium
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
     ) {
         SimpleNewTabViewItem(
             title = stringResource(R.string.recycle_bin),
@@ -1377,15 +1386,15 @@ private fun JumpToPathSection(
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
             .background(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainer
             )
             .border(
                 width = 0.5.dp,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                shape = RoundedCornerShape(12.dp)
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                shape = MaterialTheme.shapes.medium
             )
-            .clip(RoundedCornerShape(12.dp))
+            .clip(MaterialTheme.shapes.medium)
     ) {
         SimpleNewTabViewItem(
             title = stringResource(R.string.jump_to_path),
@@ -1477,15 +1486,15 @@ fun ReorderPinnedFilesDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp)
-                                    .clip(RoundedCornerShape(8.dp)),
+                                    .clip(MaterialTheme.shapes.small),
                                 colors = CardDefaults.cardColors(
                                     containerColor = if (isDragging)
-                                        MaterialTheme.colorScheme.surfaceVariant
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
                                     else
-                                        MaterialTheme.colorScheme.surface
+                                        MaterialTheme.colorScheme.surfaceContainer
                                 ),
                                 elevation = CardDefaults.cardElevation(
-                                    defaultElevation = if (isDragging) 8.dp else 2.dp
+                                    defaultElevation = if (isDragging) 4.dp else 0.dp
                                 )
                             ) {
                                 Row(
@@ -1636,15 +1645,15 @@ fun CustomizeCategoriesDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp)
-                                    .clip(RoundedCornerShape(10.dp)),
+                                    .clip(MaterialTheme.shapes.medium),
                                 colors = CardDefaults.cardColors(
                                     containerColor = if (isDragging)
-                                        MaterialTheme.colorScheme.surfaceVariant
+                                        MaterialTheme.colorScheme.surfaceContainerHigh
                                     else
-                                        MaterialTheme.colorScheme.surface
+                                        MaterialTheme.colorScheme.surfaceContainer
                                 ),
                                 elevation = CardDefaults.cardElevation(
-                                    defaultElevation = if (isDragging) 8.dp else 2.dp
+                                    defaultElevation = if (isDragging) 4.dp else 0.dp
                                 )
                             ) {
                                 Row(
@@ -1658,7 +1667,7 @@ fun CustomizeCategoriesDialog(
                                             .size(40.dp)
                                             .background(
                                                 color = MaterialTheme.colorScheme.primaryContainer,
-                                                shape = RoundedCornerShape(10.dp)
+                                                shape = MaterialTheme.shapes.small
                                             ),
                                         contentAlignment = Alignment.Center
                                     ) {

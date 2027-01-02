@@ -192,7 +192,9 @@ class ShizukuFileHolder(
 
     override suspend fun listContent(): ArrayList<out ContentHolder> {
         if (!ShizukuManager.isPrivileged) return ArrayList()
-        val entries = ShizukuManager.listFiles(uniquePath)
+        val result = ShizukuManager.listFilesDetailed(uniquePath)
+        lastListingAccessDenied = result.accessDenied
+        val entries = result.entries
         var dirs = 0
         var files = 0
         val holders = ArrayList<ContentHolder>(entries.size)

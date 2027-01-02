@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -59,7 +58,7 @@ fun AppListItem(
             AsyncImage(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp)),
+                    .clip(MaterialTheme.shapes.small),
                 model = iconModel,
                 filterQuality = FilterQuality.Low,
                 error = painterResource(id = R.drawable.apk_file_placeholder),
@@ -96,9 +95,12 @@ fun AppListItem(
                         color = MaterialTheme.colorScheme.primary
                     )
 
-                    VerticalDivider(Modifier
-                        .height(12.dp)
-                        .padding(horizontal = 8.dp))
+                    VerticalDivider(
+                        modifier = Modifier
+                            .height(12.dp)
+                            .padding(horizontal = 8.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    )
 
                     Text(
                         text = app.size.toFormattedSize(),
@@ -107,9 +109,12 @@ fun AppListItem(
                     )
 
                     if (app.isSplitApp) {
-                        VerticalDivider(Modifier
-                            .height(12.dp)
-                            .padding(horizontal = 8.dp))
+                        VerticalDivider(
+                            modifier = Modifier
+                                .height(12.dp)
+                                .padding(horizontal = 8.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                        )
 
                         Text(
                             text = "Split (${app.allApkPaths.size} APKs)",
@@ -119,9 +124,12 @@ fun AppListItem(
                     }
 
                     if (app.isSystemApp) {
-                        VerticalDivider(Modifier
-                            .height(12.dp)
-                            .padding(horizontal = 8.dp))
+                        VerticalDivider(
+                            modifier = Modifier
+                                .height(12.dp)
+                                .padding(horizontal = 8.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                        )
 
                         Text(
                             text = stringResource(R.string.system),
@@ -133,6 +141,10 @@ fun AppListItem(
             }
         }
 
-        HorizontalDivider(Modifier.padding(start = 72.dp))
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 76.dp),
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+        )
     }
 }

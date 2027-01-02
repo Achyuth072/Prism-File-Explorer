@@ -441,7 +441,7 @@ class FilesTab(
         } else {
             val (pinned, unpinned) = filtered.partition { pinnedSet.contains(it.uniquePath) }
             pinned + unpinned
-        }
+        }.distinctBy { it.uniquePath }
 
         contentSnapshot = finalOrdered
         filteredFoldersCount = finalOrdered.count { it.isFolder }
@@ -680,6 +680,7 @@ class FilesTab(
     var tabViewLabel by mutableStateOf(createTabLabel())
 
     var isLoading by mutableStateOf(false)
+    var activeFolderAccessDenied by mutableStateOf(false)
     var isCategoryLoading by mutableStateOf(false)
     var categoryLoadingProgress by androidx.compose.runtime.mutableFloatStateOf(0f)
 
@@ -1364,6 +1365,7 @@ class FilesTab(
                     withContext(Dispatchers.Main) {
                         if (requestGeneration != listingGeneration.get()) return@withContext
                         isLoading = false
+                        activeFolderAccessDenied = false
                         applyFolderHeaderStateOnMain()
                         headerStateApplied = true
                         foldersCount = cached.foldersCount
@@ -1422,24 +1424,28 @@ class FilesTab(
 
                     val sorted = localFolder.listSortedContent()
                     if (!isActive || requestGeneration != listingGeneration.get()) return@launch
+                    val accessDenied = localFolder.lastListingAccessDenied
 
                     val count = localFolder.getContentCount()
                     val displayItems = if (sorted.size > 10_000) sorted.subList(0, 10_000) else sorted
-                    folderListingCache.put(
-                        localFolder.uniquePath,
-                        CachedFolderListing(
-                            mtime = dirMtime,
-                            foldersCount = count.folders,
-                            filesCount = count.files,
-                            showHidden = globalClass.preferencesManager.showHiddenFiles,
-                            sortingPrefs = newSortingPrefs,
-                            items = displayItems.toList()
+                    if (!accessDenied) {
+                        folderListingCache.put(
+                            localFolder.uniquePath,
+                            CachedFolderListing(
+                                mtime = dirMtime,
+                                foldersCount = count.folders,
+                                filesCount = count.files,
+                                showHidden = globalClass.preferencesManager.showHiddenFiles,
+                                sortingPrefs = newSortingPrefs,
+                                items = displayItems.toList()
+                            )
                         )
-                    )
+                    }
                     loadingIndicatorJob.cancel()
                     withContext(Dispatchers.Main) {
                         if (requestGeneration != listingGeneration.get()) return@withContext
                         isLoading = false
+                        activeFolderAccessDenied = accessDenied
                         if (!headerStateApplied) {
                             applyFolderHeaderStateOnMain()
                             headerStateApplied = true
@@ -1460,6 +1466,7 @@ class FilesTab(
                     withContext(Dispatchers.Main) {
                         if (requestGeneration == listingGeneration.get()) {
                             isLoading = false
+                            activeFolderAccessDenied = false
                             isCategoryLoading = true
                             categoryLoadingProgress = 0.15f
                             if (!headerStateApplied) {
@@ -1667,11 +1674,13 @@ class FilesTab(
                 } else {
                     val sorted = item.listSortedContent()
                     if (!isActive || requestGeneration != listingGeneration.get()) return@launch
+                    val accessDenied = item.lastListingAccessDenied
                     val count = item.getContentCount()
                     loadingIndicatorJob.cancel()
                     withContext(Dispatchers.Main) {
                         if (requestGeneration != listingGeneration.get()) return@withContext
                         isLoading = false
+                        activeFolderAccessDenied = accessDenied
                         isCategoryLoading = false
                         applyFolderHeaderStateOnMain()
                         activeFolderContent.clear()

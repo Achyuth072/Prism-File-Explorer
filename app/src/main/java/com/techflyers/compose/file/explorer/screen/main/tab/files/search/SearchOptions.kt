@@ -4,9 +4,9 @@ import com.techflyers.compose.file.explorer.screen.main.tab.files.holder.Content
 import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.FilterConfigManager
 
 enum class SearchScope(val label: String) {
-    CURRENT_DIR("Current folder"),
-    CURRENT_AND_SUBDIRS("Current + subfolders"),
-    ALL_STORAGE("All storage");
+    CURRENT_DIR("Folder"),
+    CURRENT_AND_SUBDIRS("Subfolders"),
+    ALL_STORAGE("All");
 
     companion object {
         fun fromStored(value: String?): SearchScope =
@@ -21,7 +21,6 @@ data class SearchOptions(
     val searchInFileContent: Boolean = false,
     val maxFileSize: Long = 50 * 1024 * 1024,
     val maxResults: Int = 1000,
-    val searchScope: SearchScope = SearchScope.CURRENT_AND_SUBDIRS,
     val selectedFormats: Set<SearchFileFilter> = emptySet(),
     val selectedFilterIds: Set<String> = emptySet()
 ) {

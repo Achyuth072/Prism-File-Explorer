@@ -824,7 +824,9 @@ object ShizukuManager {
      * Uses `find <dir> -mindepth 1 -maxdepth 1 -exec stat -c "%F|%s|%Y|%n|%N" {} +`
      * to detect symbolic links, permissions, size, and mod times.
      */
-    fun listFiles(dirPath: String): List<ShizukuFileEntry> {
+    fun listFiles(dirPath: String): List<ShizukuFileEntry> = listFilesDetailed(dirPath).entries
+
+    fun listFilesDetailed(dirPath: String): ShizukuListResult {
         val cleanPath = if (dirPath.length > 1 && dirPath.endsWith("/")) {
             dirPath.removeSuffix("/")
         } else {
@@ -833,12 +835,19 @@ object ShizukuManager {
         val safePath = escapeShellArg(cleanPath)
 
         val fmt = "%F$STAT_SEP%s$STAT_SEP%Y$STAT_SEP%n$STAT_SEP%N"
-        val command = "find $safePath -mindepth 1 -maxdepth 1 -exec stat -c \"$fmt\" {} + 2>/dev/null || " +
-                "stat -c \"$fmt\" $safePath/* 2>/dev/null || " +
-                "find $safePath -mindepth 1 -maxdepth 1 -exec stat -L -c \"%F$STAT_SEP%s$STAT_SEP%Y$STAT_SEP%n\" {} + 2>/dev/null"
+        val command = "find $safePath -mindepth 1 -maxdepth 1 -exec stat -c \"$fmt\" {} + || " +
+                "stat -c \"$fmt\" $safePath/* || " +
+                "find $safePath -mindepth 1 -maxdepth 1 -exec stat -L -c \"%F$STAT_SEP%s$STAT_SEP%Y$STAT_SEP%n\" {} +"
 
-        val output = runCommand(command) ?: return emptyList()
-        return parseStatOutput(output)
+        val result = executeCommand(command) ?: return ShizukuListResult(emptyList())
+        val entries = parseStatOutput(result.stdout)
+        val accessDenied = entries.isEmpty() &&
+            com.techflyers.compose.file.explorer.screen.main.tab.files.holder.isPermissionDeniedMessage(result.stderr)
+        return ShizukuListResult(
+            entries = entries,
+            accessDenied = accessDenied,
+            errorMessage = result.stderr.takeIf { it.isNotBlank() },
+        )
     }
 
     internal fun parseStatOutput(output: String, separator: String = STAT_SEP): List<ShizukuFileEntry> {
@@ -880,6 +889,12 @@ object ShizukuManager {
             }
     }
 }
+
+data class ShizukuListResult(
+    val entries: List<ShizukuFileEntry>,
+    val accessDenied: Boolean = false,
+    val errorMessage: String? = null,
+)
 
 data class ShizukuFileEntry(
     val name: String,

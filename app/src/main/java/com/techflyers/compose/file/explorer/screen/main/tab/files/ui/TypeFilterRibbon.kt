@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -19,10 +21,9 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -180,6 +181,7 @@ fun TypeFilterRibbon(tab: FilesTab) {
             )
         }
 
+
         items(configuredFilters, key = { it.id }) { filterItem ->
             if (filterItem.isTextFilter()) {
                 val isTextFilterActive = tab.showTextFilterBar || tab.filterQuery.isNotBlank()
@@ -220,7 +222,7 @@ fun TypeFilterRibbon(tab: FilesTab) {
                                 imageVector = Icons.Rounded.AccessTime,
                                 contentDescription = "Time filter",
                                 modifier = Modifier.size(14.dp),
-                                tint = if (isTimeActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (isTimeActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         },
                         trailingIcon = {
@@ -228,22 +230,20 @@ fun TypeFilterRibbon(tab: FilesTab) {
                                 imageVector = Icons.Rounded.ArrowDropDown,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
-                                tint = if (isTimeActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (isTimeActive) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     )
-                    DropdownMenu(
+                    SegmentedDropdownMenu(
                         expanded = showTimeMenu,
                         onDismissRequest = { showTimeMenu = false }
                     ) {
-                        TimeFilterOption.entries.forEach { option ->
-                            DropdownMenuItem(
+                        TimeFilterOption.entries.forEachIndexed { index, option ->
+                            SegmentedDropdownMenuItem(
                                 text = { Text(option.label) },
-                                leadingIcon = {
-                                    if (option == activeTimeFilter && activeCustomHours == null) {
-                                        Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    }
-                                },
+                                index = index,
+                                count = TimeFilterOption.entries.size,
+                                selected = option == activeTimeFilter && activeCustomHours == null,
                                 onClick = {
                                     tab.customTimeFilterHours = null
                                     tab.selectedTimeFilter = option
@@ -255,16 +255,14 @@ fun TypeFilterRibbon(tab: FilesTab) {
                             )
                         }
                         if (customTimeRanges.isNotEmpty()) {
-                            HorizontalDivider()
-                            customTimeRanges.forEach { hours ->
+                            Spacer(modifier = Modifier.height(6.dp))
+                            customTimeRanges.forEachIndexed { index, hours ->
                                 val label = if (hours % 24 == 0) "Last ${hours / 24} days" else "Last $hours hours"
-                                DropdownMenuItem(
+                                SegmentedDropdownMenuItem(
                                     text = { Text(label) },
-                                    leadingIcon = {
-                                        if (activeCustomHours == hours) {
-                                            Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        }
-                                    },
+                                    index = index,
+                                    count = customTimeRanges.size,
+                                    selected = activeCustomHours == hours,
                                     trailingIcon = {
                                         IconButton(
                                             onClick = {
@@ -291,9 +289,11 @@ fun TypeFilterRibbon(tab: FilesTab) {
                                 )
                             }
                         }
-                        HorizontalDivider()
-                        DropdownMenuItem(
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SegmentedDropdownMenuItem(
                             text = { Text("Custom range…") },
+                            index = 0,
+                            count = 1,
                             leadingIcon = {
                                 Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             },

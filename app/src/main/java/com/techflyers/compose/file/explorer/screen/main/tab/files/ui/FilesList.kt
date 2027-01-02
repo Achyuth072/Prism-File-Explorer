@@ -2,8 +2,13 @@ package com.techflyers.compose.file.explorer.screen.main.tab.files.ui
 
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.OverscrollConfiguration
 import androidx.compose.foundation.LocalOverscrollConfiguration
@@ -35,7 +40,7 @@ import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationExceptio
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.techflyers.compose.file.explorer.common.ui.PrismHaptics
 import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
@@ -60,6 +65,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
@@ -73,8 +79,9 @@ import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.SubdirectoryArrowLeft
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme.colorScheme
@@ -95,8 +102,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.material.icons.rounded.Info
@@ -115,6 +120,8 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import com.techflyers.compose.file.explorer.common.toFormattedDate
 import com.techflyers.compose.file.explorer.common.ui.FilenameExtensionInput
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenu
+import com.techflyers.compose.file.explorer.common.ui.SegmentedDropdownMenuItem
 import com.techflyers.compose.file.explorer.common.toFormattedSize
 import com.techflyers.compose.file.explorer.screen.main.tab.files.task.CopyTask
 import com.techflyers.compose.file.explorer.screen.main.tab.files.task.CopyTaskParameters
@@ -129,6 +136,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -179,7 +187,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(
+    ExperimentalFoundationApi::class,
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class
+)
 @Composable
 fun ColumnScope.FilesList(tab: FilesTab) {
     val preferencesManager = globalClass.preferencesManager
@@ -452,7 +464,7 @@ fun ColumnScope.FilesList(tab: FilesTab) {
         val pasteDestination = FilesTab.resolvePasteDestination(tab.activeFolder, tab.selectedCategory)
 
         // Empty-Area Context Menu
-        DropdownMenu(
+        SegmentedDropdownMenu(
             expanded = showEmptyAreaMenu,
             onDismissRequest = { showEmptyAreaMenu = false },
             offset = with(density) {
@@ -464,10 +476,12 @@ fun ColumnScope.FilesList(tab: FilesTab) {
                     action != EmptyAreaAction.PASTE_HERE || pasteDestination != null
                 }
             }
-            actions.forEach { action ->
-                DropdownMenuItem(
+            actions.forEachIndexed { index, action ->
+                SegmentedDropdownMenuItem(
                     text = { Text(action.title) },
                     leadingIcon = { Icon(action.icon, contentDescription = null) },
+                    index = index,
+                    count = actions.size,
                     onClick = {
                         showEmptyAreaMenu = false
                         when (action) {
@@ -525,10 +539,12 @@ fun ColumnScope.FilesList(tab: FilesTab) {
                     }
                 )
             }
-            HorizontalDivider()
-            DropdownMenuItem(
+            Spacer(modifier = Modifier.height(6.dp))
+            SegmentedDropdownMenuItem(
                 text = { Text("Customize menu…") },
                 leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                index = 0,
+                count = 1,
                 onClick = {
                     showEmptyAreaMenu = false
                     showCustomizeEmptyMenuDialog = true
@@ -547,11 +563,32 @@ fun ColumnScope.FilesList(tab: FilesTab) {
         val mostRecentCopyTask = remember(version) {
             taskManager.pendingTasks.filterIsInstance<CopyTask>().lastOrNull()
         }
+        val showPasteCluster = mostRecentCopyTask != null &&
+            tab.activeFolder.canAddNewContent &&
+            tab.activeFolder !is VirtualFileHolder
+        var lastPasteTask by remember {
+            mutableStateOf(if (showPasteCluster) mostRecentCopyTask else null)
+        }
+        val displayPasteTask = mostRecentCopyTask ?: lastPasteTask
+        val pasteVisible = showPasteCluster && displayPasteTask != null
+        val pasteTransitionState = remember { MutableTransitionState(pasteVisible) }
+        SideEffect {
+            if (showPasteCluster && mostRecentCopyTask != null) {
+                lastPasteTask = mostRecentCopyTask
+            }
+            pasteTransitionState.targetState = pasteVisible
+        }
+        LaunchedEffect(pasteTransitionState.isIdle, pasteTransitionState.currentState) {
+            if (pasteTransitionState.isIdle && !pasteTransitionState.currentState) {
+                lastPasteTask = null
+            }
+        }
+        val motionScheme = MaterialTheme.motionScheme
 
-        if (mostRecentCopyTask != null && pasteDestination != null) {
-            var showCancelConfirmation by remember { mutableStateOf(false) }
-            var showTaskInfoDialog by remember { mutableStateOf(false) }
+        var showCancelConfirmation by remember { mutableStateOf(false) }
+        var showTaskInfoDialog by remember { mutableStateOf(false) }
 
+        if (showPasteCluster && mostRecentCopyTask != null) {
             if (showCancelConfirmation) {
                 androidx.compose.material3.AlertDialog(
                     onDismissRequest = { showCancelConfirmation = false },
@@ -666,7 +703,7 @@ fun ColumnScope.FilesList(tab: FilesTab) {
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(6.dp))
+                                                .clip(MaterialTheme.shapes.small)
                                                 .clickable {
                                                     selectedFileForRename = file
                                                     multiRenameInput = customName ?: file.displayName
@@ -758,28 +795,42 @@ fun ColumnScope.FilesList(tab: FilesTab) {
                     }
                 )
             }
+        }
 
+        androidx.compose.animation.AnimatedVisibility(
+            visibleState = pasteTransitionState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            enter = scaleIn(
+                animationSpec = motionScheme.defaultSpatialSpec(),
+                initialScale = 0.8f
+            ) + fadeIn(animationSpec = motionScheme.defaultEffectsSpec()),
+            exit = scaleOut(
+                animationSpec = motionScheme.fastSpatialSpec(),
+                targetScale = 0.8f
+            ) + fadeOut(animationSpec = motionScheme.fastEffectsSpec())
+        ) {
+            val activeTask = displayPasteTask ?: return@AnimatedVisibility
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
+                modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.BottomEnd
             ) {
                 Column(
                     horizontalAlignment = Alignment.End,
-                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // Task filename pill with rename capability
-                        val firstSourceFile = mostRecentCopyTask.sourceFiles.firstOrNull()
+                        val firstSourceFile = activeTask.sourceFiles.firstOrNull()
                         val rawPendingName = firstSourceFile?.let {
-                            mostRecentCopyTask.customTargetNames[it.uniquePath] ?: it.displayName
+                            activeTask.customTargetNames[it.uniquePath] ?: it.displayName
                         } ?: ""
-                        val taskFileNameDisplay = if (mostRecentCopyTask.sourceFiles.size > 1) {
-                            "$rawPendingName (+${mostRecentCopyTask.sourceFiles.size - 1})"
+                        val taskFileNameDisplay = if (activeTask.sourceFiles.size > 1) {
+                            "$rawPendingName (+${activeTask.sourceFiles.size - 1})"
                         } else {
                             rawPendingName
                         }
@@ -794,17 +845,18 @@ fun ColumnScope.FilesList(tab: FilesTab) {
                             state = rememberTooltipState()
                         ) {
                             Surface(
-                                onClick = { showTaskInfoDialog = true },
-                                shape = RoundedCornerShape(16.dp),
+                                onClick = { if (showPasteCluster) showTaskInfoDialog = true },
+                                shape = MaterialTheme.shapes.large,
                                 color = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                tonalElevation = 2.dp,
                                 shadowElevation = 3.dp,
-                                modifier = Modifier.height(40.dp)
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Edit,
@@ -813,7 +865,7 @@ fun ColumnScope.FilesList(tab: FilesTab) {
                                     )
                                     Text(
                                         text = taskFileNameDisplay,
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelMediumEmphasized,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.widthIn(max = 140.dp)
@@ -824,7 +876,9 @@ fun ColumnScope.FilesList(tab: FilesTab) {
 
                         // Small cancel FAB
                         androidx.compose.material3.SmallFloatingActionButton(
-                            onClick = { showCancelConfirmation = true },
+                            onClick = { if (showPasteCluster) showCancelConfirmation = true },
+                            shape = CircleShape,
+                            modifier = Modifier.size(48.dp),
                             containerColor = MaterialTheme.colorScheme.errorContainer,
                             contentColor = MaterialTheme.colorScheme.onErrorContainer
                         ) {
@@ -838,30 +892,33 @@ fun ColumnScope.FilesList(tab: FilesTab) {
 
                     // Main Paste / Move Here FAB (tap = run top queued task, long-press = run all queued copy/move tasks)
                     val fabHaptic = LocalHapticFeedback.current
-                    val fabShape = androidx.compose.material3.FloatingActionButtonDefaults.extendedFabShape
+                    val fabShape = MaterialTheme.shapes.large
                     Surface(
                         shape = fabShape,
                         color = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        tonalElevation = 3.dp,
                         shadowElevation = 6.dp,
                         modifier = Modifier
                             .height(56.dp)
                             .clip(fabShape)
                             .combinedClickable(
                                 onClick = {
+                                    if (!showPasteCluster) return@combinedClickable
                                     taskManager.runTask(
-                                        mostRecentCopyTask.id,
-                                        CopyTaskParameters(pasteDestination)
+                                        activeTask.id,
+                                        CopyTaskParameters(pasteDestination ?: return@combinedClickable)
                                     )
                                 },
                                 onLongClick = {
-                                    fabHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    taskManager.runAllCopyTasks(CopyTaskParameters(pasteDestination))
+                                    if (!showPasteCluster) return@combinedClickable
+                                    fabHaptic.performHapticFeedback(PrismHaptics.heavy)
+                                    taskManager.runAllCopyTasks(CopyTaskParameters(pasteDestination ?: return@combinedClickable))
                                 }
                             )
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                            modifier = Modifier.padding(horizontal = 20.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -870,12 +927,12 @@ fun ColumnScope.FilesList(tab: FilesTab) {
                                 contentDescription = null
                             )
                             Text(
-                                text = if (mostRecentCopyTask.deleteSourceFiles) {
+                                text = if (activeTask.deleteSourceFiles) {
                                     stringResource(R.string.move_here)
                                 } else {
                                     stringResource(R.string.paste_here)
                                 },
-                                style = MaterialTheme.typography.labelLarge
+                                style = MaterialTheme.typography.labelLargeEmphasized
                             )
                         }
                     }
@@ -891,26 +948,71 @@ fun ColumnScope.FilesList(tab: FilesTab) {
                 .firstOrNull { it.copyHereTargetFolder != null }
         }
         val copyHereTarget = copyHereTab?.copyHereTargetFolder
-        if (copyHereTarget != null) {
+        var lastCopyHereTarget by remember { mutableStateOf(copyHereTarget) }
+        var lastCopyHereTab by remember { mutableStateOf(copyHereTab) }
+        val displayCopyHereTarget = copyHereTarget ?: lastCopyHereTarget
+        val displayCopyHereTab = copyHereTab ?: lastCopyHereTab
+        val copyHereVisible = copyHereTarget != null && displayCopyHereTarget != null && displayCopyHereTab != null
+        val copyHereTransitionState = remember { MutableTransitionState(copyHereVisible) }
+        SideEffect {
+            if (copyHereTarget != null && copyHereTab != null) {
+                lastCopyHereTarget = copyHereTarget
+                lastCopyHereTab = copyHereTab
+            }
+            copyHereTransitionState.targetState = copyHereVisible
+        }
+        LaunchedEffect(copyHereTransitionState.isIdle, copyHereTransitionState.currentState) {
+            if (copyHereTransitionState.isIdle && !copyHereTransitionState.currentState) {
+                lastCopyHereTarget = null
+                lastCopyHereTab = null
+            }
+        }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visibleState = copyHereTransitionState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            enter = scaleIn(
+                animationSpec = motionScheme.defaultSpatialSpec(),
+                initialScale = 0.8f
+            ) + fadeIn(animationSpec = motionScheme.defaultEffectsSpec()),
+            exit = scaleOut(
+                animationSpec = motionScheme.fastSpatialSpec(),
+                targetScale = 0.8f
+            ) + fadeOut(animationSpec = motionScheme.fastEffectsSpec())
+        ) {
+            val activeTarget = displayCopyHereTarget ?: return@AnimatedVisibility
+            val activeCopyHereTab = displayCopyHereTab ?: return@AnimatedVisibility
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
+                modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.BottomEnd
             ) {
                 Column(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (tab.selectedFiles.isNotEmpty() && copyHereTarget.uniquePath != tab.activeFolder.uniquePath) {
+                    AnimatedVisibility(
+                        visible = tab.selectedFiles.isNotEmpty() && activeTarget.uniquePath != tab.activeFolder.uniquePath,
+                        enter = scaleIn(
+                            animationSpec = motionScheme.defaultSpatialSpec(),
+                            initialScale = 0.85f
+                        ) + fadeIn(animationSpec = motionScheme.defaultEffectsSpec()),
+                        exit = scaleOut(
+                            animationSpec = motionScheme.fastSpatialSpec(),
+                            targetScale = 0.85f
+                        ) + fadeOut(animationSpec = motionScheme.fastEffectsSpec())
+                    ) {
                         ExtendedFloatingActionButton(
                             onClick = {
+                                if (copyHereTarget == null) return@ExtendedFloatingActionButton
                                 tab.requestCopyHereTransfer(
                                     items = tab.selectedFiles.values.toList(),
-                                    targetFolder = copyHereTarget,
+                                    targetFolder = activeTarget,
                                     deleteSourceFiles = null
                                 )
                             },
+                            shape = MaterialTheme.shapes.large,
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             icon = {
@@ -920,14 +1022,20 @@ fun ColumnScope.FilesList(tab: FilesTab) {
                                 )
                             },
                             text = {
-                                Text("Copy to ${copyHereTarget.displayName}")
+                                Text(
+                                    text = "Copy to ${activeTarget.displayName}",
+                                    style = MaterialTheme.typography.labelLargeEmphasized
+                                )
                             }
                         )
                     }
                     ExtendedFloatingActionButton(
                         onClick = {
-                            copyHereTab.exitCopyHereMode()
+                            if (copyHereTarget != null) {
+                                activeCopyHereTab.exitCopyHereMode()
+                            }
                         },
+                        shape = MaterialTheme.shapes.large,
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         icon = {
@@ -937,7 +1045,10 @@ fun ColumnScope.FilesList(tab: FilesTab) {
                             )
                         },
                         text = {
-                            Text("Done")
+                            Text(
+                                text = "Done",
+                                style = MaterialTheme.typography.labelLargeEmphasized
+                            )
                         }
                     )
                 }
@@ -967,13 +1078,23 @@ private fun EmptyFolderContent(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (!tab.activeFolder.canRead) {
+        if (tab.activeFolderAccessDenied || !tab.activeFolder.canRead) {
+            Icon(
+                imageVector = Icons.Rounded.Lock,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(56.dp)
+                    .alpha(0.4f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Space(12.dp)
             Text(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .alpha(0.4f),
-                text = stringResource(R.string.cant_access_content),
-                fontSize = 20.sp,
+                    .alpha(0.55f),
+                text = stringResource(R.string.access_denied_root_required),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center
             )
         } else if (tab.activeFolderContent.isNotEmpty() && tab.isFilterActive()) {
@@ -1028,6 +1149,7 @@ private fun EmptyFolderContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LoadingOverlay(tab: FilesTab) {
     val isVirtual = tab.activeFolder is VirtualFileHolder
@@ -1095,7 +1217,7 @@ private fun LoadingOverlay(tab: FilesTab) {
                 ),
             contentAlignment = Alignment.Center
         ) {
-            CircularProgressIndicator()
+            ContainedLoadingIndicator()
         }
     }
 }
@@ -1115,6 +1237,7 @@ private fun FilesListContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(colorScheme.surface)
             .pointerInput(tab.activeFolder.uniquePath, effectiveViewType) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -1151,7 +1274,7 @@ private fun FilesListContent(
                                             prefs.itemSize = updated.itemSize
                                             prefs.setDefaultViewConfigPrefs(updated)
                                         }
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptic.performHapticFeedback(PrismHaptics.tick)
                                     }
                                 } else if (cumulativeZoom <= 0.82f) {
                                     // Pinch together -> smaller items / more columns
@@ -1172,7 +1295,7 @@ private fun FilesListContent(
                                             prefs.itemSize = updated.itemSize
                                             prefs.setDefaultViewConfigPrefs(updated)
                                         }
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptic.performHapticFeedback(PrismHaptics.tick)
                                     }
                                 }
                             }
@@ -1200,11 +1323,15 @@ private fun FilesListDetailed(
 ) {
     val context = LocalContext.current
     val highlightColor = colorScheme.surfaceContainerHigh
-    val selectionHighlightColor = colorScheme.primary.copy(alpha = 0.25f)
+    val selectionHighlightColor = colorScheme.surfaceContainerHigh
     val snapshot = tab.contentSnapshot
     val viewConfigs = tab.viewConfig
     val listState = tab.activeColumnListState
-    val bottomContentPadding = if (tab.selectedFiles.isNotEmpty()) 136.dp else 80.dp
+    val floatingBottomPadding = rememberFloatingBottomBarPadding(tab)
+    val bottomContentPadding = maxOf(
+        if (tab.selectedFiles.isNotEmpty()) 136.dp else 80.dp,
+        floatingBottomPadding,
+    )
 
     val cols = viewConfigs.effectiveColumnCount().coerceIn(1, 3)
     val rows = remember(snapshot, cols) { snapshot.chunked(cols) }
@@ -1255,7 +1382,7 @@ private fun FilesListDetailed(
             if (ViewDisplayHelpers.resolveDividerVisible(viewConfigs.detailedDividerMode, globalClass.preferencesManager.showFileListDivider)) {
                 HorizontalDivider(
                     thickness = 0.5.dp,
-                    color = colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    color = colorScheme.outlineVariant.copy(alpha = 0.35f)
                 )
             }
         }
@@ -1319,16 +1446,19 @@ private fun DetailedFileItem(
         tab.onSelectionChange()
     }
 
+    val detailedBgColor by androidx.compose.animation.animateColorAsState(
+        targetValue = when {
+            isSelected -> selectionHighlightColor
+            isHighlighted -> colorScheme.primary.copy(alpha = 0.08f)
+            else -> Color.Transparent
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "detailedRowBackground"
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                when {
-                    isSelected -> selectionHighlightColor
-                    isHighlighted -> colorScheme.primary.copy(alpha = 0.08f)
-                    else -> Color.Transparent
-                }
-            )
+            .background(detailedBgColor)
             .combinedClickable(
                 onClick = {
                     if (tab.selectedFiles.isNotEmpty()) {
@@ -1614,14 +1744,7 @@ fun FilesListColumns(
     val density = LocalDensity.current
     var autoScrollJob by remember { mutableStateOf<Job?>(null) }
 
-    val taskManager = globalClass.taskManager
-    val hasPendingCopyTask = remember(taskManager.pendingTasksVersion, tab.activeFolder.uniquePath, tab.selectedCategory) {
-        taskManager.pendingTasks.filterIsInstance<CopyTask>().isNotEmpty() &&
-                FilesTab.resolvePasteDestination(tab.activeFolder, tab.selectedCategory) != null
-    }
-    val hasCopyHereFab = tab.copyHereTargetFolder != null ||
-            globalClass.mainActivityManager.state.value.tabs.any { (it as? FilesTab)?.copyHereTargetFolder != null }
-    val bottomContentPadding = if (hasPendingCopyTask || hasCopyHereFab) 88.dp else 0.dp
+    val bottomContentPadding = rememberListBottomContentPadding(tab)
 
     val currentRequestScrollAboveRibbon by androidx.compose.runtime.rememberUpdatedState<(Int) -> Unit> { itemIndex ->
         if (!globalClass.preferencesManager.disableAutoScrollOnBottomSelection && itemIndex in 0 until totalItems) {
@@ -1850,6 +1973,23 @@ fun FilesListColumns(
     }
 }
 
+@Composable
+private fun rememberListBottomContentPadding(tab: FilesTab): Dp {
+    val taskManager = globalClass.taskManager
+    val hasPendingCopyTask = remember(taskManager.pendingTasksVersion, tab.activeFolder.uniquePath) {
+        taskManager.pendingTasks.filterIsInstance<CopyTask>().isNotEmpty() &&
+                tab.activeFolder.canAddNewContent &&
+                tab.activeFolder !is VirtualFileHolder
+    }
+    val hasCopyHereFab = tab.copyHereTargetFolder != null ||
+            globalClass.mainActivityManager.state.value.tabs.any { (it as? FilesTab)?.copyHereTargetFolder != null }
+    val floatingBottomPadding = rememberFloatingBottomBarPadding(tab)
+    return maxOf(
+        if (hasPendingCopyTask || hasCopyHereFab) 88.dp else 0.dp,
+        floatingBottomPadding,
+    )
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FilesListGrid(
@@ -1865,14 +2005,7 @@ fun FilesListGrid(
     val coroutineScope = rememberCoroutineScope()
     val viewConfiguration = LocalViewConfiguration.current
 
-    val taskManager = globalClass.taskManager
-    val hasPendingCopyTask = remember(taskManager.pendingTasksVersion, tab.activeFolder.uniquePath, tab.selectedCategory) {
-        taskManager.pendingTasks.filterIsInstance<CopyTask>().isNotEmpty() &&
-                FilesTab.resolvePasteDestination(tab.activeFolder, tab.selectedCategory) != null
-    }
-    val hasCopyHereFab = tab.copyHereTargetFolder != null ||
-            globalClass.mainActivityManager.state.value.tabs.any { (it as? FilesTab)?.copyHereTargetFolder != null }
-    val bottomContentPadding = if (hasPendingCopyTask || hasCopyHereFab) 88.dp else 0.dp
+    val bottomContentPadding = rememberListBottomContentPadding(tab)
 
     LaunchedEffect(
         tab.pendingLocateFilePath,
@@ -2189,6 +2322,21 @@ private fun ColumnFileItem(
         prefs.showFileListDivider
     )
 
+    val rowBgColor by androidx.compose.animation.animateColorAsState(
+        targetValue = if (isDropHovered && isDropValid) {
+            colorScheme.primaryContainer.copy(alpha = 0.7f)
+        } else if (isDropHovered && !isDropValid) {
+            colorScheme.errorContainer.copy(alpha = 0.45f)
+        } else if (isSelected) {
+            selectionHighlightColor
+        } else if (tab.transientPressHighlightPath == currentItemPath) {
+            colorScheme.primary.copy(alpha = 0.12f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "columnRowBackground"
+    )
     Column(
         Modifier
             .fillMaxWidth()
@@ -2199,19 +2347,7 @@ private fun ColumnFileItem(
                     }
                 } else Modifier
             )
-            .background(
-                color = if (isDropHovered && isDropValid) {
-                    colorScheme.primaryContainer.copy(alpha = 0.7f)
-                } else if (isDropHovered && !isDropValid) {
-                    colorScheme.errorContainer.copy(alpha = 0.45f)
-                } else if (isSelected) {
-                    selectionHighlightColor
-                } else if (tab.transientPressHighlightPath == currentItemPath) {
-                    colorScheme.primary.copy(alpha = 0.12f)
-                } else {
-                    Color.Unspecified
-                }
-            )
+            .background(color = rowBgColor)
             .drawBehind {
                 if (sizeTintEnabled && !isSelected && maxSiblingSize > 0L && effectiveSize > 0L) {
                     val fraction = (effectiveSize.toFloat() / maxSiblingSize).coerceIn(0f, 1f)
@@ -2284,7 +2420,11 @@ private fun ColumnFileItem(
                         isSelected = isSelected,
                         fontSize = fontSize.sp,
                         fontStyle = FontStyle.Normal,
-                        fontWeight = if (isHighlighted && !isSelected) FontWeight.SemiBold else null,
+                        fontWeight = when {
+                            isHighlighted && !isSelected -> FontWeight.SemiBold
+                            treatAsFolder -> MaterialTheme.typography.bodyLargeEmphasized.fontWeight
+                            else -> null
+                        },
                         lineHeight = (fontSize + 2).sp,
                         textAlign = nameAlign,
                         maxLines = viewConfigs.filenameMaxLines,
@@ -2348,7 +2488,8 @@ private fun ColumnFileItem(
         if (showDivider) {
             HorizontalDivider(
                 modifier = Modifier.padding(start = if (viewConfigs.listShowIcons) 56.dp else 12.dp),
-                thickness = 0.5.dp
+                thickness = 0.5.dp,
+                color = colorScheme.outlineVariant.copy(alpha = 0.35f)
             )
         }
     }
@@ -3007,7 +3148,7 @@ private fun FileIcon(
                         AsyncImage(
                             modifier = Modifier
                                 .fillMaxSize(galleryApkFraction)
-                                .clip(RoundedCornerShape(8.dp)),
+                                .clip(MaterialTheme.shapes.small),
                             model = buildThumbnailImageRequest(globalClass, item, thumbPx),
                             filterQuality = FilterQuality.Low,
                             contentScale = ContentScale.Fit,
@@ -3363,7 +3504,10 @@ fun ParentDirectoryItem(tab: FilesTab, parentFolder: ContentHolder) {
             fontWeight = FontWeight.Medium
         )
     }
-    HorizontalDivider(thickness = 0.5.dp)
+    HorizontalDivider(
+        thickness = 0.5.dp,
+        color = colorScheme.outlineVariant.copy(alpha = 0.35f)
+    )
 }
 
 @Composable
