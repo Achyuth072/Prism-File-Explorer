@@ -1,7 +1,8 @@
 package com.techflyers.compose.file.explorer.common.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -16,6 +17,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,16 +54,27 @@ fun DynamicSelectTextField(
                 .fillMaxWidth()
         )
 
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { option: Pair<String, String> ->
-                DropdownMenuItem(
-                    text = { Text(text = option.first) },
-                    onClick = {
-                        expanded = false
-                        onValueChangedEvent(option)
-                        selectedItem = option
-                    }
-                )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = Color.Transparent,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)) {
+                options.forEachIndexed { index, option: Pair<String, String> ->
+                    SegmentedDropdownMenuItem(
+                        text = { Text(text = option.first) },
+                        index = index,
+                        count = options.size,
+                        selected = option == selectedItem,
+                        onClick = {
+                            expanded = false
+                            onValueChangedEvent(option)
+                            selectedItem = option
+                        }
+                    )
+                }
             }
         }
     }

@@ -4,10 +4,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
@@ -20,8 +22,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -44,6 +48,9 @@ fun BottomSheetDialog(
     modifier: Modifier = Modifier,
     skipPartiallyExpanded: Boolean = true,
     openInFull: Boolean = false,
+    resettleOnResize: Boolean = true,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    blurTopEdge: Boolean = false,
     preventSwipeDismiss: Boolean = false,
     requireSecondPullToDismiss: Boolean = false,
     swipeDownDismissTopFraction: Float? = null,
@@ -115,9 +122,11 @@ fun BottomSheetDialog(
     // Content that grows while the sheet is opening (e.g. after loading) leaves the sheet at the old, shorter
     // height with its bottom off screen. Re-settle to the new expanded position whenever the size changes.
     val scope = rememberCoroutineScope()
-    val resettleOnResize = Modifier.onSizeChanged {
+    val resettleOnResizeModifier = Modifier.onSizeChanged {
         sheetHeightPx = it.height
-        if (sheetState.targetValue == SheetValue.Expanded) scope.launch { sheetState.expand() }
+        if (resettleOnResize && sheetState.targetValue == SheetValue.Expanded) {
+            scope.launch { sheetState.expand() }
+        }
     }
 
     val topFractionDismissModifier = if (swipeDownDismissTopFraction != null && !preventSwipeDismiss) {
@@ -202,7 +211,8 @@ fun BottomSheetDialog(
         },
         modifier = if (openInFull) modifier.fillMaxHeight(0.96f) else modifier,
         sheetState = sheetState,
-        dragHandle = if (preventSwipeDismiss) null else ({ BottomSheetDefaults.DragHandle() }),
+        containerColor = containerColor,
+        dragHandle = if (preventSwipeDismiss || blurTopEdge) null else ({ BottomSheetDefaults.DragHandle() }),
         properties = ModalBottomSheetProperties(
             shouldDismissOnBackPress = !preventSwipeDismiss
         )
@@ -220,7 +230,7 @@ fun BottomSheetDialog(
             }
         } else Modifier
 
-        if (openInFull || preventSwipeDismiss || requireSecondPullToDismiss) {
+        if (openInFull || preventSwipeDismiss || requireSecondPullToDismiss || blurTopEdge) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -228,12 +238,40 @@ fun BottomSheetDialog(
                     .then(trackGestureLift)
                     .then(topFractionDismissModifier)
                     .nestedScroll(downwardScrollBlocker)
-                    .then(resettleOnResize)
+                    .then(resettleOnResizeModifier)
             ) {
-                content()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (openInFull) Modifier.fillMaxHeight() else Modifier)
+                        .progressiveEdgeBlur(
+                            maxRadius = 14.dp,
+                            topEdgeFraction = 0.12f,
+                            enabled = blurTopEdge && LocalBlurEnabled.current,
+                        )
+                ) {
+                    content()
+                }
+                if (blurTopEdge) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(36.dp)
+                            .progressiveScrim(
+                                direction = ProgressiveBlurDirection.TopToBottom,
+                                color = containerColor,
+                            ),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        if (!preventSwipeDismiss) {
+                            BottomSheetDefaults.DragHandle()
+                        }
+                    }
+                }
             }
         } else {
-            Column(modifier = resettleOnResize.then(topFractionDismissModifier)) { content() }
+            Column(modifier = resettleOnResizeModifier.then(topFractionDismissModifier)) { content() }
         }
     }
 }

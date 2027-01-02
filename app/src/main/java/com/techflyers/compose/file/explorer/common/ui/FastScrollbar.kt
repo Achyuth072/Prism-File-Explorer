@@ -1,5 +1,6 @@
 package com.techflyers.compose.file.explorer.common.ui
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
@@ -224,9 +225,13 @@ private fun Modifier.soraScrollbarImpl(
     val thumbColorNormal = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     val thumbColorPressed = MaterialTheme.colorScheme.primary
 
-    val scrollbarWidthDp = 8.dp
+    val scrollbarWidthDp by animateDpAsState(
+        targetValue = if (isHolding) 6.dp else 4.dp,
+        animationSpec = tween(150),
+        label = "fastScrollbarWidth"
+    )
     val minThumbLengthDp = 56.dp
-    val cornerRadiusDp = 2.dp
+    val endInsetDp = 3.dp
     val hitZoneWidthDp = 36.dp
 
     return this
@@ -236,15 +241,16 @@ private fun Modifier.soraScrollbarImpl(
             if (!metrics.canScroll || trackHeightPx <= 0f || visibilityProgress <= 0.001f) return@drawWithContent
 
             val scrollbarWidthPx = scrollbarWidthDp.toPx()
-            val slideXPx = scrollbarWidthPx * (1f - visibilityProgress)
+            val endInsetPx = endInsetDp.toPx()
+            val slideXPx = (scrollbarWidthPx + endInsetPx) * (1f - visibilityProgress)
             val alpha = visibilityProgress
 
             val minThumbPx = minThumbLengthDp.toPx()
             val thumbH = (trackHeightPx * metrics.thumbSizeFraction).coerceAtLeast(minThumbPx)
             val usable = (trackHeightPx - thumbH).coerceAtLeast(0f)
             val thumbTop = metrics.thumbFraction * usable
-            val thumbLeft = size.width - scrollbarWidthPx + slideXPx
-            val cornerRadius = CornerRadius(cornerRadiusDp.toPx(), cornerRadiusDp.toPx())
+            val thumbLeft = size.width - endInsetPx - scrollbarWidthPx + slideXPx
+            val cornerRadius = CornerRadius(scrollbarWidthPx / 2f, scrollbarWidthPx / 2f)
 
             if (isHolding) {
                 drawRoundRect(

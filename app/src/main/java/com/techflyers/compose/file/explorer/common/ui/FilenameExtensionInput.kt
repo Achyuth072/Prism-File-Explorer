@@ -226,7 +226,7 @@ fun FilenameExtensionInput(
                             onGo = { handleExtEnter() }
                         ),
                         modifier = Modifier
-                            .width(96.dp)
+                            .width(116.dp)
                             .focusRequester(extFocusRequester)
                             .onPreviewKeyEvent { event ->
                                 if (event.type == KeyEventType.KeyDown &&
@@ -331,7 +331,7 @@ fun FilenameExtensionInput(
                             onGo = { handleExtEnter() }
                         ),
                         modifier = Modifier
-                            .width(96.dp)
+                            .width(116.dp)
                             .focusRequester(extFocusRequester)
                             .onPreviewKeyEvent { event ->
                                 if (event.type == KeyEventType.KeyDown &&
