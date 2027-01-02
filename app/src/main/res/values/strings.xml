@@ -90,6 +90,8 @@
     <string name="markdown_export_failed">Couldn\'t convert the PDF: %1$s</string>
     <string name="dynamic_color">Dynamic color (Material You)</string>
     <string name="dynamic_color_desc">Use your wallpaper colors. Off uses the Prism blue palette</string>
+    <string name="translucent_blur">Enable translucent blur</string>
+    <string name="translucent_blur_desc">Use progressive blur on sheets and viewer bars (Android 12+, off in battery saver)</string>
     <string name="disable_recycle_bin">Disable Recycle Bin</string>
     <string name="disable_recycle_bin_desc">Delete files permanently instead of moving them to the Recycle Bin, and hide it from the home screen</string>
     <string name="empty_recycle_bin_warning">Permanently delete all files currently in the Recycle Bin? This action cannot be undone.</string>
@@ -198,7 +200,7 @@
     <string name="regex">Regex</string>
     <string name="case_sensitive">Case sensitive</string>
     <string name="rep">REP</string>
-    <string name="all">ALL</string>
+    <string name="all">All</string>
     <string name="prev">PREV</string>
     <string name="next">NEXT</string>
     <string name="saved">Saved</string>
@@ -947,4 +949,21 @@
     <string name="shizuku_action_settings">Settings</string>
     <string name="shortcut_all_viewers_short">Viewers</string>
     <string name="shortcut_all_viewers_long">All Viewers</string>
+    <string name="access_denied_root_required">Access denied (root required)</string>
+    <string name="comic_no_pages_found">No pages found</string>
+    <string name="comic_no_pages_found_desc">This comic archive contains no readable images.</string>
+    <string name="office_opening_document">Opening Document</string>
+    <string name="office_converting_default">Converting document to high-fidelity PDF…</string>
+    <string name="office_doc_type_word">Word Document</string>
+    <string name="office_doc_type_spreadsheet">Spreadsheet</string>
+    <string name="office_doc_type_presentation">Presentation</string>
+    <string name="office_doc_type_generic">Document</string>
+    <string name="office_use_built_in_viewer">Use Built-in Viewer Instead</string>
+    <string name="office_reset_engine_download">Reset / Cancel Engine Download</string>
+    <string name="office_tip_libreoffice_core">Powered by LibreOffice core for maximum formatting accuracy</string>
+    <string name="office_tip_vectors_fonts">Vectors, charts, and embedded fonts are preserved in crisp vector PDF</string>
+    <string name="office_tip_hw_rendering">Hardware-accelerated rendering will display pages at 120 FPS</string>
+    <string name="office_tip_deep_zoom">Tiled engine renders deep zoom levels without blur or pixelation</string>
+    <string name="haptic_feedback">Haptic feedback</string>
+    <string name="haptic_feedback_desc">Subtle tactile feedback on pickers, sliders, gestures, and confirmations</string>
 </resources>

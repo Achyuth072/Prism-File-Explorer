@@ -1,6 +1,7 @@
 package com.techflyers.compose.file.explorer.screen.preferences
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -426,6 +427,18 @@ class PreferencesManager {
 
     var disableSpringEffect by prefMutableState(
         keyName = "disableSpringEffect",
+        defaultValue = true,
+        getPreferencesKey = { booleanPreferencesKey(it) }
+    )
+
+    var hapticFeedbackEnabled by prefMutableState(
+        keyName = "hapticFeedbackEnabled",
+        defaultValue = true,
+        getPreferencesKey = { booleanPreferencesKey(it) }
+    )
+
+    var translucentBlurEnabled by prefMutableState(
+        keyName = "translucentBlurEnabled",
         defaultValue = true,
         getPreferencesKey = { booleanPreferencesKey(it) }
     )
@@ -1640,15 +1653,15 @@ class PreferencesManager {
     class SingleChoiceDialog {
         var show by mutableStateOf(false)
 
-        var title = emptyString
+        var title by mutableStateOf(emptyString)
             private set
-        var description = emptyString
+        var description by mutableStateOf(emptyString)
             private set
         var choices = mutableListOf<String>()
             private set
         var onSelect: (choice: Int) -> Unit = {}
             private set
-        var selectedChoice = -1
+        var selectedChoice by mutableIntStateOf(-1)
 
         fun dismiss() {
             show = false
