@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ManageSearch
@@ -27,18 +27,23 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.SheetTitle
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.RecentFilesExclusionMatcher
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,6 +70,7 @@ import com.techflyers.compose.file.explorer.screen.preferences.misc.DevicePerfor
 import com.techflyers.compose.file.explorer.screen.main.tab.files.provider.StorageProvider
 import com.techflyers.compose.file.explorer.screen.main.tab.home.HomeTab
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RecentFilesContainer() {
     val prefs = globalClass.preferencesManager
@@ -92,12 +98,27 @@ fun RecentFilesContainer() {
         }
         AlertDialog(
             onDismissRequest = { showCustomLimitDialog = false },
-            title = { Text(stringResource(R.string.recent_files_limit)) },
+            shape = MaterialTheme.shapes.largeIncreased,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.FilterNone,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.recent_files_limit),
+                    style = MaterialTheme.typography.headlineSmallEmphasized
+                )
+            },
             text = {
                 Column {
                     Text(
                         text = "Enter a custom maximum number of recent files (0 disables recent files loading):",
                         style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 12.dp)
                     )
                     OutlinedTextField(
@@ -107,13 +128,14 @@ fun RecentFilesContainer() {
                         },
                         label = { Text("Limit (0 or higher)") },
                         singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         val parsed = customLimitInput.toIntOrNull()
                         if (parsed != null && parsed >= 0) {
@@ -121,13 +143,17 @@ fun RecentFilesContainer() {
                             refreshHomeRecentFiles()
                         }
                         showCustomLimitDialog = false
-                    }
+                    },
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Text(stringResource(R.string.apply))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCustomLimitDialog = false }) {
+                TextButton(
+                    onClick = { showCustomLimitDialog = false },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.cancel))
                 }
             }
@@ -141,235 +167,239 @@ fun RecentFilesContainer() {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(bottom = 24.dp)
             ) {
-                Row(
+                SheetTitle(
+                    text = stringResource(R.string.excluded_paths),
                     modifier = Modifier
+                        .padding(horizontal = 20.dp)
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.FolderOff,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Space(8.dp)
-                    Text(
-                        text = stringResource(R.string.excluded_paths),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-
-                var newPathText by remember { mutableStateOf("") }
-                var isRegexMode by remember { mutableStateOf(false) }
-                val trimmedInput = newPathText.trim()
-                val regexError = if (isRegexMode && trimmedInput.isNotEmpty()) {
-                    RecentFilesExclusionMatcher.validateRegexPattern(trimmedInput)
-                } else null
-                val isAddButtonEnabled = trimmedInput.isNotEmpty() && regexError == null
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = !isRegexMode,
-                        onClick = { isRegexMode = false },
-                        label = { Text("Path prefix") }
-                    )
-                    FilterChip(
-                        selected = isRegexMode,
-                        onClick = { isRegexMode = true },
-                        label = { Text("Regex (name / ext)") }
-                    )
-                }
-
-                TextField(
-                    value = newPathText,
-                    onValueChange = { newPathText = it },
-                    label = {
-                        Text(
-                            if (isRegexMode) "Filename or extension regex"
-                            else stringResource(R.string.add_new_path)
-                        )
-                    },
-                    placeholder = {
-                        Text(
-                            text = if (isRegexMode) """\.(log|tmp)$ or ^IMG_2020""" else "/storage/emulated/0/example",
-                            modifier = Modifier.alpha(0.4f)
-                        )
-                    },
-                    isError = regexError != null,
-                    supportingText = if (regexError != null) {
-                        { Text(regexError) }
-                    } else if (isRegexMode) {
-                        { Text("Matches filename (case-insensitive); include '/' to match full path") }
-                    } else null,
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (isRegexMode) Icons.Rounded.Block else Icons.Rounded.CreateNewFolder,
-                            contentDescription = null
-                        )
-                    },
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                if (isAddButtonEnabled) {
-                                    val entry = if (isRegexMode) {
-                                        RecentFilesExclusionMatcher.formatRegexRule(trimmedInput)
-                                    } else {
-                                        trimmedInput
-                                    }
-                                    val currentPaths =
-                                        prefs.excludedPathsFromRecentFiles.toMutableSet()
-                                    currentPaths.add(entry)
-                                    prefs.excludedPathsFromRecentFiles = currentPaths
-                                    refreshHomeRecentFiles()
-                                    newPathText = ""
-                                }
-                            },
-                            enabled = isAddButtonEnabled
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null,
-                                tint = if (isAddButtonEnabled) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                }
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp),
-                    singleLine = true
                 )
 
-                val excludedPaths = prefs.excludedPathsFromRecentFiles
+                Space(size = 16.dp)
 
-                if (excludedPaths.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.excluded_paths),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(bottom = 8.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    var newPathText by remember { mutableStateOf("") }
+                    var isRegexMode by remember { mutableStateOf(false) }
+                    val trimmedInput = newPathText.trim()
+                    val regexError = if (isRegexMode && trimmedInput.isNotEmpty()) {
+                        RecentFilesExclusionMatcher.validateRegexPattern(trimmedInput)
+                    } else null
+                    val isAddButtonEnabled = trimmedInput.isNotEmpty() && regexError == null
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = !isRegexMode,
+                            onClick = { isRegexMode = false },
+                            label = { Text("Path prefix") }
+                        )
+                        FilterChip(
+                            selected = isRegexMode,
+                            onClick = { isRegexMode = true },
+                            label = { Text("Regex (name / ext)") }
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = newPathText,
+                        onValueChange = { newPathText = it },
+                        label = {
+                            Text(
+                                if (isRegexMode) "Filename or extension regex"
+                                else stringResource(R.string.add_new_path)
+                            )
+                        },
+                        placeholder = {
+                            Text(
+                                text = if (isRegexMode) """\.(log|tmp)$ or ^IMG_2020""" else "/storage/emulated/0/example",
+                                modifier = Modifier.alpha(0.4f)
+                            )
+                        },
+                        isError = regexError != null,
+                        supportingText = if (regexError != null) {
+                            { Text(regexError) }
+                        } else if (isRegexMode) {
+                            { Text("Matches filename (case-insensitive); include '/' to match full path") }
+                        } else null,
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (isRegexMode) Icons.Rounded.Block else Icons.Rounded.CreateNewFolder,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        trailingIcon = {
+                            IconButton(
+                                onClick = {
+                                    if (isAddButtonEnabled) {
+                                        val entry = if (isRegexMode) {
+                                            RecentFilesExclusionMatcher.formatRegexRule(trimmedInput)
+                                        } else {
+                                            trimmedInput
+                                        }
+                                        val currentPaths =
+                                            prefs.excludedPathsFromRecentFiles.toMutableSet()
+                                        currentPaths.add(entry)
+                                        prefs.excludedPathsFromRecentFiles = currentPaths
+                                        refreshHomeRecentFiles()
+                                        newPathText = ""
+                                    }
+                                },
+                                enabled = isAddButtonEnabled,
+                                shapes = IconButtonDefaults.shapes()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    tint = if (isAddButtonEnabled) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    }
+                                )
+                            }
+                        },
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp),
+                        singleLine = true
                     )
 
-                    LazyColumn(
-                        modifier = Modifier.heightIn(max = 300.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        items(excludedPaths.toList()) { path ->
-                            val isRegexEntry = RecentFilesExclusionMatcher.isRegexRule(path)
-                            val displayLabel = if (isRegexEntry) {
-                                RecentFilesExclusionMatcher.rawRegexPattern(path)
-                            } else {
-                                path
-                            }
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                                )
-                            ) {
-                                Row(
+                    val excludedPathsList = prefs.excludedPathsFromRecentFiles.toList()
+
+                    if (excludedPathsList.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.excluded_paths),
+                            style = MaterialTheme.typography.titleSmallEmphasized,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                        )
+
+                        LazyColumn(
+                            modifier = Modifier.heightIn(max = 300.dp),
+                            verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
+                        ) {
+                            itemsIndexed(excludedPathsList) { index, path ->
+                                val isRegexEntry = RecentFilesExclusionMatcher.isRegexRule(path)
+                                val displayLabel = if (isRegexEntry) {
+                                    RecentFilesExclusionMatcher.rawRegexPattern(path)
+                                } else {
+                                    path
+                                }
+                                val shape = segmentedCardShape(index, excludedPathsList.size)
+                                Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .clipSegmented(shape),
+                                    shape = shape,
+                                    color = MaterialTheme.colorScheme.surfaceContainer
                                 ) {
-                                    Icon(
-                                        imageVector = if (isRegexEntry) Icons.Rounded.Block else Icons.Rounded.Folder,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(end = 12.dp)
-                                    )
-
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        if (isRegexEntry) {
-                                            Surface(
-                                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                                shape = RoundedCornerShape(4.dp),
-                                                modifier = Modifier.padding(bottom = 2.dp)
-                                            ) {
-                                                Text(
-                                                    text = "REGEX",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                                )
-                                            }
-                                        }
-                                        Text(
-                                            text = displayLabel,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-
-                                    IconButton(
-                                        onClick = {
-                                            val currentPaths =
-                                                prefs.excludedPathsFromRecentFiles.toMutableSet()
-                                            currentPaths.remove(path)
-                                            prefs.excludedPathsFromRecentFiles = currentPaths
-                                            refreshHomeRecentFiles()
-                                        }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Delete,
+                                            imageVector = if (isRegexEntry) Icons.Rounded.Block else Icons.Rounded.Folder,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.error
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(end = 12.dp)
                                         )
+
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            if (isRegexEntry) {
+                                                Surface(
+                                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                                    shape = RoundedCornerShape(4.dp),
+                                                    modifier = Modifier.padding(bottom = 2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "REGEX",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = displayLabel,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+
+                                        IconButton(
+                                            onClick = {
+                                                val currentPaths =
+                                                    prefs.excludedPathsFromRecentFiles.toMutableSet()
+                                                currentPaths.remove(path)
+                                                prefs.excludedPathsFromRecentFiles = currentPaths
+                                                refreshHomeRecentFiles()
+                                            },
+                                            shapes = IconButtonDefaults.shapes()
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Delete,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.FolderOff,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .padding(bottom = 16.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        )
+                    } else {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.surfaceContainer
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 28.dp, horizontal = 20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FolderOff,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .padding(bottom = 12.dp),
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                                )
 
-                        Text(
-                            text = stringResource(R.string.no_excluded_paths),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
+                                Text(
+                                    text = stringResource(R.string.no_excluded_paths),
+                                    style = MaterialTheme.typography.titleMediumEmphasized,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center
+                                )
 
-                        Text(
-                            text = stringResource(R.string.add_paths_to_exclude_desc),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
+                                Text(
+                                    text = stringResource(R.string.add_paths_to_exclude_desc),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
@@ -384,44 +414,109 @@ fun RecentFilesContainer() {
         if (showAutoTuneDialog) {
             AlertDialog(
                 onDismissRequest = { showAutoTuneDialog = false },
-                title = { Text("Auto-tune for this device") },
+                shape = MaterialTheme.shapes.largeIncreased,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Speed,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(32.dp)
+                    )
+                },
+                title = {
+                    Text(
+                        text = "Auto-tune for this device",
+                        style = MaterialTheme.typography.headlineSmallEmphasized
+                    )
+                },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Detected: ${DevicePerformanceTuner.formatHardwareSummary(hardwareSpecs)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "Tier: ${recommendedProfile.tier.label}",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "• Recent files limit: ${recommendedProfile.recentFilesLimit}\n" +
-                                "• Folder tint scan: ${if (recommendedProfile.folderScanForTint) "On" else "Off"}\n" +
-                                "• Folder item counts: ${if (recommendedProfile.showFolderContentCount) "On" else "Off"}\n" +
-                                "• Extensive hidden scan: ${if (recommendedProfile.extensiveRecentScan) "On" else "Off"}\n" +
-                                "• Deep empty folder check: ${if (recommendedProfile.deepEmptyFolderCheck) "On" else "Off"}\n" +
-                                "• Viewer offscreen pages: ${recommendedProfile.viewerOffscreenPages}\n" +
-                                "• Thumbnail decode cap: ${recommendedProfile.thumbnailDecodePxCap}px",
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Tier: ${recommendedProfile.tier.label}",
+                                    style = MaterialTheme.typography.titleSmallEmphasized,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = DevicePerformanceTuner.formatHardwareSummary(hardwareSpecs),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+
+                        val rows = remember(recommendedProfile) {
+                            listOf(
+                                "Recent files limit" to recommendedProfile.recentFilesLimit.toString(),
+                                "Folder tint scan" to if (recommendedProfile.folderScanForTint) "On" else "Off",
+                                "Folder item counts" to if (recommendedProfile.showFolderContentCount) "On" else "Off",
+                                "Extensive hidden scan" to if (recommendedProfile.extensiveRecentScan) "On" else "Off",
+                                "Deep empty folder check" to if (recommendedProfile.deepEmptyFolderCheck) "On" else "Off",
+                                "Viewer offscreen pages" to recommendedProfile.viewerOffscreenPages.toString(),
+                                "Thumbnail decode cap" to "${recommendedProfile.thumbnailDecodePxCap}px"
+                            )
+                        }
+
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                rows.forEach { (label, value) ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Text(
+                                            text = value,
+                                            style = MaterialTheme.typography.labelMediumEmphasized.copy(
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 },
                 confirmButton = {
-                    TextButton(
+                    Button(
                         onClick = {
                             DevicePerformanceTuner.applyProfile(prefs, recommendedProfile)
                             refreshHomeRecentFiles()
                             showMsg("Applied ${recommendedProfile.tier.label} profile")
                             showAutoTuneDialog = false
-                        }
+                        },
+                        shapes = ButtonDefaults.shapes()
                     ) { Text("Apply") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showAutoTuneDialog = false }) { Text("Cancel") }
+                    TextButton(
+                        onClick = { showAutoTuneDialog = false },
+                        shapes = ButtonDefaults.shapes()
+                    ) { Text("Cancel") }
                 }
             )
         }
@@ -529,6 +624,9 @@ fun RecentFilesContainer() {
             },
             icon = Icons.Rounded.Home,
             enabled = canDisableOnHome,
+            onDisabledClick = {
+                globalClass.showMsg("Enable Recent files in Sidebar or Categories first to disable it on the Home tab")
+            },
             switchState = prefs.disableRecentOnHomeTab && canDisableOnHome,
             onSwitchChange = { enabled ->
                 if (canDisableOnHome) {
@@ -575,6 +673,9 @@ fun RecentFilesContainer() {
                 },
                 icon = Icons.Rounded.History,
                 enabled = !isIndexing,
+                onDisabledClick = {
+                    globalClass.showMsg("Recent files indexing is already in progress")
+                },
                 onClick = {
                     StorageProvider.triggerRecentFilesIndexingIfNeeded(forceRebuild = true) {
                         refreshHomeRecentFiles()

@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
@@ -35,10 +37,11 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Policy
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Update
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,7 +63,8 @@ import com.techflyers.compose.file.explorer.screen.main.model.GithubRelease
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.techflyers.compose.file.explorer.common.ui.PrismHaptics
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -70,6 +74,12 @@ import com.techflyers.compose.file.explorer.App.Companion.globalClass
 import com.techflyers.compose.file.explorer.BuildConfig
 import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.common.showMsg
+import com.techflyers.compose.file.explorer.common.ui.BottomSheetDialog
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.SegmentedOuterRadius
+import com.techflyers.compose.file.explorer.common.ui.SheetTitle
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.ui.AppInfoDialog
 
 private data class OssLicenseEntry(
@@ -128,7 +138,7 @@ private val ossLibraries = listOf(
 private val faqEntries = listOf(
     FaqEntry(
         question = "Why can't I open Android/data or Android/obb?",
-        answer = "Modern Android versions restrict direct access to app private folders. Grant Shizuku permission in Preferences → Shizuku & Root, or use the system Files app fallback when prompted."
+        answer = "Modern Android versions restrict direct access to app private folders. Grant Shizuku permission in Preferences → Privileged Access, or use the system Files app fallback when prompted."
     ),
     FaqEntry(
         question = "Why does Recents feel slow on older devices?",
@@ -187,7 +197,7 @@ private val changelogEntries = listOf(
     )
 )
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AboutContainer() {
     val context = LocalContext.current
@@ -212,128 +222,205 @@ fun AboutContainer() {
     }
 
     if (showPrivacyDialog) {
-        AlertDialog(
-            onDismissRequest = { showPrivacyDialog = false },
-            title = { Text("Privacy Policy") },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 380.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+        BottomSheetDialog(onDismissRequest = { showPrivacyDialog = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SheetTitle(text = "Privacy Policy")
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(SegmentedOuterRadius),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
                 ) {
-                    Text(
-                        text = "Prism File Explorer + is offline-first and respects your privacy.",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    val networkClause = if (BuildConfig.DISTRIBUTION_FLAVOR == "github") {
-                        "remote servers (SMB/FTP/SFTP/WebDAV), update checks against GitHub Releases, or optional on-demand engine downloads."
-                    } else {
-                        "remote servers (SMB/FTP/SFTP/WebDAV) or optional on-demand engine downloads."
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Prism File Explorer + is offline-first and respects your privacy.",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        val networkClause = if (BuildConfig.DISTRIBUTION_FLAVOR == "github") {
+                            "remote servers (SMB/FTP/SFTP/WebDAV), update checks against GitHub Releases, or optional on-demand engine downloads."
+                        } else {
+                            "remote servers (SMB/FTP/SFTP/WebDAV) or optional on-demand engine downloads."
+                        }
+                        Text(
+                            text = "• No analytics, tracking, telemetry, or advertising SDKs are included.\n" +
+                                "• Your files, bookmarks, tags, hidden lists, and preferences stay exclusively on your device.\n" +
+                                "• Network access is used only when you explicitly initiate it: $networkClause\n" +
+                                "• Remote server passwords are encrypted at rest with Android Keystore AES-256-GCM.\n" +
+                                "• Storage, Shizuku, and USB permissions are requested strictly to browse and manage files you select.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    Text(
-                        text = "• No analytics, tracking, telemetry, or advertising SDKs are included.\n" +
-                            "• Your files, bookmarks, tags, hidden lists, and preferences stay exclusively on your device.\n" +
-                            "• Network access is used only when you explicitly initiate it: $networkClause\n" +
-                            "• Remote server passwords are encrypted at rest with Android Keystore AES-256-GCM.\n" +
-                            "• Storage, Shizuku, and USB permissions are requested strictly to browse and manage files you select.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showPrivacyDialog = false }) { Text("Close") }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    FilledTonalButton(
+                        onClick = { showPrivacyDialog = false },
+                        shapes = ButtonDefaults.shapes()
+                    ) {
+                        Text("Close")
+                    }
+                }
             }
-        )
+        }
     }
 
     if (showLicensesDialog) {
-        AlertDialog(
+        val maxLicensesHeight = (LocalConfiguration.current.screenHeightDp * 0.65f).dp
+        BottomSheetDialog(
             onDismissRequest = { showLicensesDialog = false },
-            title = { Text("Open-Source Libraries") },
-            text = {
+            openInFull = false,
+            resettleOnResize = false,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SheetTitle(text = "Open-Source Libraries")
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 400.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .heightIn(max = maxLicensesHeight),
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                 ) {
-                    items(ossLibraries) { lib ->
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = lib.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "v${lib.version} • ${lib.license}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            HorizontalDivider(modifier = Modifier.padding(top = 6.dp))
+                    itemsIndexed(ossLibraries) { index, lib ->
+                        val shape = segmentedCardShape(index, ossLibraries.size)
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clipSegmented(shape),
+                            shape = shape,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = lib.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "v${lib.version} • ${lib.license}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showLicensesDialog = false }) { Text("Close") }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    FilledTonalButton(
+                        onClick = { showLicensesDialog = false },
+                        shapes = ButtonDefaults.shapes()
+                    ) {
+                        Text("Close")
+                    }
+                }
             }
-        )
+        }
     }
 
     if (showFaqDialog) {
-        AlertDialog(
-            onDismissRequest = { showFaqDialog = false },
-            title = { Text("FAQ") },
-            text = {
+        val maxFaqHeight = (LocalConfiguration.current.screenHeightDp * 0.60f).dp
+        BottomSheetDialog(onDismissRequest = { showFaqDialog = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                SheetTitle(text = "FAQ")
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 420.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .heightIn(max = maxFaqHeight),
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
                 ) {
-                    items(faqEntries) { entry ->
+                    itemsIndexed(faqEntries) { index, entry ->
                         var open by remember { mutableStateOf(false) }
-                        Column(
+                        val shape = segmentedCardShape(index, faqEntries.size)
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { open = !open }
-                                .padding(vertical = 4.dp)
+                                .clipSegmented(shape)
+                                .clickable { open = !open },
+                            shape = shape,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp)
                             ) {
-                                Text(
-                                    text = entry.question,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(
-                                    imageVector = if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = entry.question,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 12.dp)
+                                    )
+                                    Icon(
+                                        imageVector = if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                AnimatedVisibility(visible = open) {
+                                    Text(
+                                        text = entry.answer,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 8.dp)
+                                    )
+                                }
                             }
-                            AnimatedVisibility(visible = open) {
-                                Text(
-                                    text = entry.answer,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 6.dp)
-                                )
-                            }
-                            HorizontalDivider(modifier = Modifier.padding(top = 6.dp))
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showFaqDialog = false }) { Text("Close") }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    FilledTonalButton(
+                        onClick = { showFaqDialog = false },
+                        shapes = ButtonDefaults.shapes()
+                    ) {
+                        Text("Close")
+                    }
+                }
             }
-        )
+        }
     }
 
     if (showChangelogDialog) {
@@ -350,65 +437,81 @@ fun AboutContainer() {
             }
         }
         val hasRemoteMarkdown = latestGithubRelease?.let { hasRenderableMarkdown(it.body) } == true
-        AlertDialog(
+        val maxChangelogHeight = (LocalConfiguration.current.screenHeightDp * 0.65f).dp
+        BottomSheetDialog(
             onDismissRequest = { showChangelogDialog = false },
-            title = {
-                Text(
-                    latestGithubRelease?.tagName?.takeIf { it.isNotBlank() }
+            openInFull = false,
+            resettleOnResize = false,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SheetTitle(
+                    text = latestGithubRelease?.tagName?.takeIf { it.isNotBlank() }
                         ?.let { "Changelog ($it)" } ?: "Changelog"
                 )
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 420.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (isLoadingChangelog) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Text(
-                                text = "Loading latest release notes from GitHub…",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    } else if (changelogError != null) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = changelogError!!,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TextButton(onClick = { changelogRetryNonce++ }) {
-                                Text("Retry")
-                            }
-                        }
-                    } else if (latestGithubRelease != null && !hasRemoteMarkdown) {
-                        val tag = latestGithubRelease?.tagName?.takeIf { it.isNotBlank() } ?: "latest release"
+                if (isLoadingChangelog) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        LoadingIndicator(modifier = Modifier.size(22.dp))
                         Text(
-                            text = "No release notes were published for $tag. Showing bundled notes.",
+                            text = "Loading latest release notes from GitHub…",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                } else if (changelogError != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        val release = latestGithubRelease
-                        if (release != null && hasRemoteMarkdown) {
-                            item {
-                                Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = changelogError!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = { changelogRetryNonce++ },
+                            shapes = ButtonDefaults.shapes()
+                        ) {
+                            Text("Retry")
+                        }
+                    }
+                } else if (latestGithubRelease != null && !hasRemoteMarkdown) {
+                    val tag = latestGithubRelease?.tagName?.takeIf { it.isNotBlank() } ?: "latest release"
+                    Text(
+                        text = "No release notes were published for $tag. Showing bundled notes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = maxChangelogHeight),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val release = latestGithubRelease
+                    if (release != null && hasRemoteMarkdown) {
+                        item {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(SegmentedOuterRadius),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp)
+                                ) {
                                     Text(
                                         text = release.tagName + (release.publishedAt.takeIf { it.length >= 10 }?.let { " • ${it.take(10)}" } ?: ""),
                                         style = MaterialTheme.typography.titleSmall,
@@ -420,8 +523,18 @@ fun AboutContainer() {
                                 }
                             }
                         }
-                        items(changelogEntries) { entry ->
-                            Column(modifier = Modifier.fillMaxWidth()) {
+                    }
+                    items(changelogEntries) { entry ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(SegmentedOuterRadius),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp)
+                            ) {
                                 Text(
                                     text = entry.version,
                                     style = MaterialTheme.typography.titleSmall,
@@ -433,6 +546,7 @@ fun AboutContainer() {
                                     Text(
                                         text = "• $note",
                                         style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(bottom = 3.dp)
                                     )
                                 }
@@ -440,11 +554,19 @@ fun AboutContainer() {
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showChangelogDialog = false }) { Text("Close") }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    FilledTonalButton(
+                        onClick = { showChangelogDialog = false },
+                        shapes = ButtonDefaults.shapes()
+                    ) {
+                        Text("Close")
+                    }
+                }
             }
-        )
+        }
     }
 
     Container(
@@ -462,47 +584,60 @@ fun AboutContainer() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) it.longVersionCode else @Suppress("DEPRECATION") it.versionCode.toLong()
         } ?: 0L
         val versionLabel = "v${pkgInfo?.versionName ?: "?"} ($versionCode)"
-        Surface(
-            color = Color.Transparent,
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    onClick = { showAppInfoDialog = true },
-                    onLongClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        val infoText = buildDiagnosticsReport(context)
-                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        cb?.setPrimaryClip(ClipData.newPlainText("Prism Diagnostics", infoText))
-                        showMsg("Copied version, OS & plugin info to clipboard")
-                    }
-                )
-        ) {
-            Row(
+        val searchQuery = LocalPreferenceSearchQuery.current.trim()
+        val containerMatched = LocalContainerSearchMatch.current
+        val showVersionBanner = searchQuery.isEmpty() || containerMatched || matchesPreferenceQuery(
+            searchQuery,
+            stringResource(R.string.app_name),
+            versionLabel,
+            "version",
+            "diagnostics",
+            "app info",
+            if (BuildConfig.DISTRIBUTION_FLAVOR == "github") "updates" else null,
+        )
+        if (showVersionBanner) {
+            Surface(
+                color = Color.Transparent,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    .combinedClickable(
+                        onClick = { showAppInfoDialog = true },
+                        onLongClick = {
+                            haptic.performHapticFeedback(PrismHaptics.heavy)
+                            val infoText = buildDiagnosticsReport(context)
+                            val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cb?.setPrimaryClip(ClipData.newPlainText("Prism Diagnostics", infoText))
+                            showMsg("Copied version, OS & plugin info to clipboard")
+                        }
+                    )
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${stringResource(R.string.app_name)} $versionLabel",
-                        style = MaterialTheme.typography.bodyLarge
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Text(
-                        text = if (BuildConfig.DISTRIBUTION_FLAVOR == "github") {
-                            "Tap for app info & updates • Long-press to copy version, OS & plugins"
-                        } else {
-                            "Tap for app info • Long-press to copy version, OS & plugins"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${stringResource(R.string.app_name)} $versionLabel",
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                        Text(
+                            text = if (BuildConfig.DISTRIBUTION_FLAVOR == "github") {
+                                "Tap for app info & updates • Long-press to copy version, OS & plugins"
+                            } else {
+                                "Tap for app info • Long-press to copy version, OS & plugins"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }

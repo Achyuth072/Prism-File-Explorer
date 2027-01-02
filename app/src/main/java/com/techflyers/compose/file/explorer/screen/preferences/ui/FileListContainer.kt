@@ -1,5 +1,9 @@
 package com.techflyers.compose.file.explorer.screen.preferences.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -7,9 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
@@ -33,13 +39,19 @@ import androidx.compose.material.icons.rounded.VerticalAlignBottom
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,14 +60,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
 import com.techflyers.compose.file.explorer.R
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.pressMorphClip
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.files.misc.FilterScope
 import com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog.FilterCustomizationDialog
 import com.techflyers.compose.file.explorer.screen.preferences.constant.FileItemSize
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FileListContainer() {
     val prefs = globalClass.preferencesManager
@@ -68,36 +86,64 @@ fun FileListContainer() {
         val hiddenList = prefs.manuallyHiddenPaths.toList().sorted()
         AlertDialog(
             onDismissRequest = { showManuallyHiddenDialog = false },
-            title = { Text("Manually Hidden Items") },
+            shape = MaterialTheme.shapes.largeIncreased,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.VisibilityOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = "Manually Hidden Items",
+                    style = MaterialTheme.typography.headlineSmallEmphasized
+                )
+            },
             text = {
                 if (hiddenList.isEmpty()) {
                     Text(
                         text = "No files or folders have been manually hidden.",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                        items(hiddenList, key = { it }) { path ->
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp),
+                        verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
+                    ) {
+                        itemsIndexed(hiddenList, key = { _, path -> path }) { index, path ->
+                            val rowShape = segmentedCardShape(index, hiddenList.size, outerRadius = 16.dp)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .clipSegmented(rowShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLow, rowShape)
+                                    .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
                                     text = path,
                                     style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.weight(1f)
                                 )
-                                IconButton(
+                                FilledTonalIconButton(
                                     onClick = {
                                         prefs.manuallyHiddenPaths = prefs.manuallyHiddenPaths - path
                                         globalClass.mainActivityManager.refreshAllTabs()
-                                    }
+                                    },
+                                    shapes = IconButtonDefaults.shapes(),
+                                    modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Visibility,
-                                        contentDescription = "Unhide"
+                                        contentDescription = "Unhide",
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
@@ -107,17 +153,28 @@ fun FileListContainer() {
             },
             confirmButton = {
                 if (hiddenList.isNotEmpty()) {
-                    TextButton(
+                    Button(
                         onClick = {
                             prefs.manuallyHiddenPaths = emptySet()
                             globalClass.mainActivityManager.refreshAllTabs()
                             showManuallyHiddenDialog = false
-                        }
+                        },
+                        shapes = ButtonDefaults.shapes()
                     ) { Text("Unhide All") }
+                } else {
+                    FilledTonalButton(
+                        onClick = { showManuallyHiddenDialog = false },
+                        shapes = ButtonDefaults.shapes()
+                    ) { Text("Close") }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showManuallyHiddenDialog = false }) { Text("Close") }
+                if (hiddenList.isNotEmpty()) {
+                    TextButton(
+                        onClick = { showManuallyHiddenDialog = false },
+                        shapes = ButtonDefaults.shapes()
+                    ) { Text("Close") }
+                }
             }
         )
     }
@@ -136,41 +193,75 @@ fun FileListContainer() {
             mutableStateOf(if (landscapeRaw < 0) "" else landscapeRaw.toString())
         }
         var useSameForBoth by remember { mutableStateOf(landscapeRaw < 0) }
+        val checkboxInteractionSource = remember { MutableInteractionSource() }
+        val checkboxRowShape = RoundedCornerShape(16.dp)
 
         AlertDialog(
             onDismissRequest = { showEndCharsDialog = false },
-            title = { Text(stringResource(R.string.filename_end_characters)) },
+            shape = MaterialTheme.shapes.largeIncreased,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ShortText,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.filename_end_characters),
+                    style = MaterialTheme.typography.headlineSmallEmphasized
+                )
+            },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = stringResource(R.string.filename_end_characters_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(bottom = 12.dp)
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = portraitInput,
                         onValueChange = { portraitInput = it.filter { c -> c.isDigit() }.take(3) },
                         label = { Text(stringResource(R.string.portrait)) },
                         singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pressMorphClip(checkboxInteractionSource, checkboxRowShape)
+                            .clipSegmented(checkboxRowShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow, checkboxRowShape)
+                            .clickable(
+                                interactionSource = checkboxInteractionSource,
+                                indication = ripple(),
+                                role = Role.Checkbox,
+                                onClick = { useSameForBoth = !useSameForBoth }
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Checkbox(
                             checked = useSameForBoth,
-                            onCheckedChange = { useSameForBoth = it }
+                            onCheckedChange = null
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(R.string.use_same_for_both_orientations))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.use_same_for_both_orientations),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                     if (!useSameForBoth) {
-                        Spacer(modifier = Modifier.height(8.dp))
                         OutlinedTextField(
                             value = landscapeInput,
                             onValueChange = { landscapeInput = it.filter { c -> c.isDigit() }.take(3) },
                             label = { Text(stringResource(R.string.landscape)) },
                             singleLine = true,
+                            shape = MaterialTheme.shapes.medium,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -178,15 +269,21 @@ fun FileListContainer() {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    prefs.filenameEndCharsCount = portraitInput.toIntOrNull()?.coerceIn(0, 99) ?: 0
-                    prefs.filenameEndCharsCountLandscape = if (useSameForBoth) -1
-                    else landscapeInput.toIntOrNull()?.coerceIn(0, 99) ?: -1
-                    showEndCharsDialog = false
-                }) { Text(stringResource(R.string.save)) }
+                Button(
+                    onClick = {
+                        prefs.filenameEndCharsCount = portraitInput.toIntOrNull()?.coerceIn(0, 99) ?: 0
+                        prefs.filenameEndCharsCountLandscape = if (useSameForBoth) -1
+                        else landscapeInput.toIntOrNull()?.coerceIn(0, 99) ?: -1
+                        showEndCharsDialog = false
+                    },
+                    shapes = ButtonDefaults.shapes()
+                ) { Text(stringResource(R.string.save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showEndCharsDialog = false }) {
+                TextButton(
+                    onClick = { showEndCharsDialog = false },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.cancel))
                 }
             }

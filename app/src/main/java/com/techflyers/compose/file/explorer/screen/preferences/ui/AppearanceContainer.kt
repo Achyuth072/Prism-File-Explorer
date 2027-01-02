@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BorderBottom
 import androidx.compose.material.icons.rounded.CalendarToday
@@ -16,13 +17,13 @@ import androidx.compose.material.icons.rounded.CallToAction
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Dock
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Nightlight
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Tab
 import androidx.compose.material.icons.rounded.TabUnselected
 import androidx.compose.material.icons.rounded.Tune
@@ -45,18 +46,18 @@ import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
 import com.techflyers.compose.file.explorer.R
+import com.techflyers.compose.file.explorer.common.appJson
 import com.techflyers.compose.file.explorer.common.showMsg
 import com.techflyers.compose.file.explorer.common.toJson
 import com.techflyers.compose.file.explorer.common.ui.Space
-import com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog.SelectionRibbonSettingsDialog
 import com.techflyers.compose.file.explorer.screen.main.tab.files.ui.CustomizeEmptyAreaMenuDialog
-import com.techflyers.compose.file.explorer.screen.main.ui.TopToolbarSettingsDialog
+import com.techflyers.compose.file.explorer.screen.main.tab.files.ui.dialog.SelectionRibbonSettingsDialog
 import com.techflyers.compose.file.explorer.screen.main.tab.home.data.HomeLayout
 import com.techflyers.compose.file.explorer.screen.main.tab.home.data.HomeSectionIds
+import com.techflyers.compose.file.explorer.screen.main.ui.TopToolbarSettingsDialog
 import com.techflyers.compose.file.explorer.screen.preferences.constant.ThemePreference
 import com.techflyers.compose.file.explorer.screen.preferences.misc.LauncherAlias
 import com.techflyers.compose.file.explorer.screen.preferences.misc.LauncherAliasManager
-import com.techflyers.compose.file.explorer.common.appJson
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -67,10 +68,86 @@ fun AppearanceContainer() {
     var showTopToolbarSettingsDialog by remember { mutableStateOf(false) }
     var showEmptyAreaMenuDialog by remember { mutableStateOf(false) }
 
-    Container(
+    val searchQuery = LocalPreferenceSearchQuery.current.trim()
+    val isSearching = searchQuery.isNotEmpty()
+    val inheritedMatch = LocalContainerSearchMatch.current
+
+    val themeItemsMatch = matchesPreferenceQuery(
+        searchQuery,
+        stringResource(R.string.theme),
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) stringResource(R.string.dynamic_color) else null,
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) stringResource(R.string.dynamic_color_desc) else null,
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "Dynamic color" else null,
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "Material You" else null,
+        stringResource(R.string.translucent_blur),
+        stringResource(R.string.translucent_blur_desc),
+        "blur",
+        stringResource(R.string.app_language),
+        "Language",
+        "Custom launcher app name",
+        if (prefs.useCustomLauncherName) "Launcher app name" else null,
+    )
+    val themeTitleMatches = matchesPreferenceQuery(searchQuery, "Theme & Language")
+    val showThemeLanguageCard = !isSearching || inheritedMatch || themeItemsMatch || themeTitleMatches
+    val expandThemeLanguageCard = isSearching && !inheritedMatch && themeTitleMatches && !themeItemsMatch
+
+    val toolbarsItemsMatch = matchesPreferenceQuery(
+        searchQuery,
+        if (prefs.enableBottomToolbar) "Customize bottom toolbar" else "Customize top toolbar",
+        "Customize empty-area context menu",
+        "Show directory path bar",
+        "Multiline wrap in path bar",
+        "Disable tab bar (Single-row top bar)",
+        "Tab bar '+' button position",
+        "Hide main toolbar",
+        "Auto-hide toolbars on scroll (Portrait)",
+        "Auto-hide toolbars on scroll (Landscape)",
+        stringResource(R.string.move_toolbar_to_bottom),
+        stringResource(R.string.move_tabs_to_bottom),
+        stringResource(R.string.enable_bottom_toolbar),
+        stringResource(R.string.enable_bottom_toolbar_desc),
+        if (prefs.enableBottomToolbar) stringResource(R.string.show_bottom_bar_labels) else null,
+        stringResource(R.string.selection_ribbon_two_rows),
+        stringResource(R.string.customize_selection_ribbon),
+        "Bottom toolbar",
+        "path bar",
+    )
+    val toolbarsTitleMatches = matchesPreferenceQuery(searchQuery, "Toolbars & Tabs")
+    val showToolbarsTabsCard = !isSearching || inheritedMatch || toolbarsItemsMatch || toolbarsTitleMatches
+    val expandToolbarsTabsCard = isSearching && !inheritedMatch && toolbarsTitleMatches && !toolbarsItemsMatch
+
+    val drawerHomeItemsMatch = matchesPreferenceQuery(
+        searchQuery,
+        "Hide Home tab search bar",
+        stringResource(R.string.show_tabs_in_drawer),
+        stringResource(R.string.show_bookmarks_in_drawer),
+        stringResource(R.string.show_settings_in_drawer),
+        stringResource(R.string.show_about_in_drawer),
+        stringResource(R.string.drawer_always_scroll_top),
+        "Show Home pinned items as rows",
+        stringResource(R.string.compact_storage_in_drawer),
+        "sidebar",
+    )
+    val drawerHomeTitleMatches = matchesPreferenceQuery(searchQuery, "Drawer & Home")
+    val showDrawerHomeCard = !isSearching || inheritedMatch || drawerHomeItemsMatch || drawerHomeTitleMatches
+    val expandDrawerHomeCard = isSearching && !inheritedMatch && drawerHomeTitleMatches && !drawerHomeItemsMatch
+
+    val datesItemsMatch = matchesPreferenceQuery(
+        searchQuery,
+        stringResource(R.string.date_time_format),
+        "Date time format",
+        "12-hour time format",
+        "timestamps",
+    )
+    val datesTitleMatches = matchesPreferenceQuery(searchQuery, "Dates & Formatting")
+    val showDatesFormattingCard = !isSearching || inheritedMatch || datesItemsMatch || datesTitleMatches
+    val expandDatesFormattingCard = isSearching && !inheritedMatch && datesTitleMatches && !datesItemsMatch
+
+    if (showThemeLanguageCard) Container(
         sectionId = "appearance",
-        title = stringResource(R.string.appearance),
-        icon = Icons.Rounded.Palette
+        title = "Theme & Language",
+        icon = Icons.Rounded.Palette,
+        expandSearchMatch = expandThemeLanguageCard,
     ) {
         PreferenceItem(
             label = stringResource(R.string.theme),
@@ -107,6 +184,16 @@ fun AppearanceContainer() {
                 onSwitchChange = { prefs.dynamicColor = it }
             )
         }
+
+        PreferenceDivider()
+
+        PreferenceItem(
+            label = stringResource(R.string.translucent_blur),
+            supportingText = stringResource(R.string.translucent_blur_desc),
+            icon = Icons.Rounded.BlurOn,
+            switchState = prefs.translucentBlurEnabled,
+            onSwitchChange = { prefs.translucentBlurEnabled = it }
+        )
 
         PreferenceDivider()
 
@@ -209,9 +296,14 @@ fun AppearanceContainer() {
                 }
             )
         }
+    }
 
-        PreferenceDivider()
-
+    if (showToolbarsTabsCard) Container(
+        sectionId = "appearance",
+        title = "Toolbars & Tabs",
+        icon = Icons.Rounded.Tune,
+        expandSearchMatch = expandToolbarsTabsCard,
+    ) {
         var showFavoriteViewersDialog by remember { mutableStateOf(false) }
         val favoriteViewerLabels = remember(prefs.launcherFavoriteViewerIdsJson) {
             com.techflyers.compose.file.explorer.screen.viewer.LauncherViewerShortcuts
@@ -233,7 +325,6 @@ fun AppearanceContainer() {
         }
 
         PreferenceDivider()
-
         PreferenceItem(
             label = if (prefs.enableBottomToolbar) "Customize bottom toolbar" else "Customize top toolbar",
             supportingText = "Reorder or toggle toolbar buttons (including hamburger menu) and overflow menu (⋮) items",
@@ -279,25 +370,6 @@ fun AppearanceContainer() {
         PreferenceDivider()
 
         PreferenceItem(
-            label = "Hide Home tab search bar",
-            supportingText = "Hide the search box on the Home tab while keeping the toolbar search icon visible",
-            icon = Icons.Rounded.SearchOff,
-            switchState = prefs.hideHomeSearchBar,
-            onSwitchChange = { hide ->
-                prefs.hideHomeSearchBar = hide
-                try {
-                    val currentLayout = appJson.decodeFromString<HomeLayout>(prefs.homeTabLayout)
-                    val updatedSections = currentLayout.getSections().map {
-                        if (it.id == HomeSectionIds.SEARCH_BAR) it.copy(isEnabled = !hide) else it
-                    }
-                    prefs.homeTabLayout = HomeLayout(updatedSections).toJson()
-                } catch (_: Exception) {}
-            }
-        )
-
-        PreferenceDivider()
-
-        PreferenceItem(
             label = "Disable tab bar (Single-row top bar)",
             supportingText = "Replace the separate tab bar with a compact dropdown tab switcher in the main toolbar",
             icon = Icons.Rounded.TabUnselected,
@@ -322,6 +394,124 @@ fun AppearanceContainer() {
                         prefs.tabBarPlusButtonOnLeft = (idx == 1)
                     }
                 )
+            }
+        )
+
+        PreferenceDivider()
+
+        PreferenceItem(
+            label = "Hide main toolbar",
+            supportingText = "Hide the top application bar to maximize screen space for files",
+            icon = Icons.Rounded.VerticalAlignTop,
+            switchState = prefs.hideToolbar,
+            onSwitchChange = { prefs.hideToolbar = it }
+        )
+
+        PreferenceDivider()
+
+        PreferenceItem(
+            label = "Auto-hide toolbars on scroll (Portrait)",
+            supportingText = "Collapse the toolbar and tab bar when scrolling down in portrait mode",
+            icon = Icons.Rounded.UnfoldLess,
+            switchState = prefs.autoHideToolbars,
+            onSwitchChange = { prefs.autoHideToolbars = it }
+        )
+
+        PreferenceDivider()
+
+        PreferenceItem(
+            label = "Auto-hide toolbars on scroll (Landscape)",
+            supportingText = "Collapse the toolbar and tab bar when scrolling down in landscape mode",
+            icon = Icons.Rounded.ScreenRotation,
+            switchState = prefs.autoHideToolbarsLandscape,
+            onSwitchChange = { prefs.autoHideToolbarsLandscape = it }
+        )
+
+        PreferenceDivider()
+
+        PreferenceItem(
+            label = stringResource(R.string.move_toolbar_to_bottom),
+            supportingText = "Position the main navigation toolbar at the bottom of the screen for easier one-handed reach",
+            icon = Icons.Rounded.CallToAction,
+            switchState = prefs.moveToolbarToBottom,
+            onSwitchChange = { prefs.moveToolbarToBottom = it }
+        )
+
+        PreferenceDivider()
+
+        PreferenceItem(
+            label = stringResource(R.string.move_tabs_to_bottom),
+            supportingText = "Position the tab bar at the bottom of the screen above the navigation bar",
+            icon = Icons.Rounded.BorderBottom,
+            switchState = prefs.moveTabsToBottom,
+            onSwitchChange = { prefs.moveTabsToBottom = it }
+        )
+
+        PreferenceDivider()
+
+        PreferenceItem(
+            label = stringResource(R.string.enable_bottom_toolbar),
+            supportingText = stringResource(R.string.enable_bottom_toolbar_desc),
+            icon = Icons.Rounded.Dock,
+            switchState = prefs.enableBottomToolbar,
+            onSwitchChange = { prefs.enableBottomToolbar = it }
+        )
+
+        if (prefs.enableBottomToolbar) {
+            PreferenceDivider()
+
+            PreferenceItem(
+                label = stringResource(R.string.show_bottom_bar_labels),
+                supportingText = "Display text captions underneath icons in the persistent bottom toolbar",
+                icon = Icons.AutoMirrored.Rounded.Label,
+                switchState = prefs.showBottomBarLabels,
+                onSwitchChange = { prefs.showBottomBarLabels = it }
+            )
+        }
+
+        PreferenceDivider()
+
+        PreferenceItem(
+            label = stringResource(R.string.selection_ribbon_two_rows),
+            supportingText = stringResource(R.string.selection_ribbon_two_rows_desc),
+            icon = Icons.Rounded.ViewStream,
+            switchState = prefs.selectionRibbonTwoRows,
+            onSwitchChange = { prefs.selectionRibbonTwoRows = it }
+        )
+
+        PreferenceDivider()
+
+        PreferenceItem(
+            label = stringResource(R.string.customize_selection_ribbon),
+            supportingText = stringResource(R.string.customize_selection_ribbon_desc),
+            icon = Icons.Rounded.Tune,
+            onClick = { showSelectionRibbonSettingsDialog = true }
+        )
+        if (showSelectionRibbonSettingsDialog) {
+            SelectionRibbonSettingsDialog(onDismiss = { showSelectionRibbonSettingsDialog = false })
+        }
+    }
+
+    if (showDrawerHomeCard) Container(
+        sectionId = "appearance",
+        title = "Drawer & Home",
+        icon = Icons.Rounded.Dock,
+        expandSearchMatch = expandDrawerHomeCard,
+    ) {
+        PreferenceItem(
+            label = "Hide Home tab search bar",
+            supportingText = "Hide the search box on the Home tab while keeping the toolbar search icon visible",
+            icon = Icons.Rounded.SearchOff,
+            switchState = prefs.hideHomeSearchBar,
+            onSwitchChange = { hide ->
+                prefs.hideHomeSearchBar = hide
+                try {
+                    val currentLayout = appJson.decodeFromString<HomeLayout>(prefs.homeTabLayout)
+                    val updatedSections = currentLayout.getSections().map {
+                        if (it.id == HomeSectionIds.SEARCH_BAR) it.copy(isEnabled = !hide) else it
+                    }
+                    prefs.homeTabLayout = HomeLayout(updatedSections).toJson()
+                } catch (_: Exception) {}
             }
         )
 
@@ -396,9 +586,14 @@ fun AppearanceContainer() {
             switchState = prefs.drawerCompactStorageView,
             onSwitchChange = { prefs.drawerCompactStorageView = it }
         )
+    }
 
-        PreferenceDivider()
-
+    if (showDatesFormattingCard) Container(
+        sectionId = "appearance",
+        title = "Dates & Formatting",
+        icon = Icons.Rounded.CalendarToday,
+        expandSearchMatch = expandDatesFormattingCard,
+    ) {
         val customFormatLabel = stringResource(R.string.custom_format)
         val commonDateFormat = arrayListOf(
             "dd/MM/yy • HH:mm",
@@ -497,99 +692,5 @@ fun AppearanceContainer() {
             switchState = prefs.use12HourFormat,
             onSwitchChange = { prefs.use12HourFormat = it }
         )
-
-        PreferenceDivider()
-
-        PreferenceItem(
-            label = "Hide main toolbar",
-            supportingText = "Hide the top application bar to maximize screen space for files",
-            icon = Icons.Rounded.VerticalAlignTop,
-            switchState = prefs.hideToolbar,
-            onSwitchChange = { prefs.hideToolbar = it }
-        )
-
-        PreferenceDivider()
-
-        PreferenceItem(
-            label = "Auto-hide toolbars on scroll (Portrait)",
-            supportingText = "Collapse the toolbar and tab bar when scrolling down in portrait mode",
-            icon = Icons.Rounded.UnfoldLess,
-            switchState = prefs.autoHideToolbars,
-            onSwitchChange = { prefs.autoHideToolbars = it }
-        )
-
-        PreferenceDivider()
-
-        PreferenceItem(
-            label = "Auto-hide toolbars on scroll (Landscape)",
-            supportingText = "Collapse the toolbar and tab bar when scrolling down in landscape mode",
-            icon = Icons.Rounded.ScreenRotation,
-            switchState = prefs.autoHideToolbarsLandscape,
-            onSwitchChange = { prefs.autoHideToolbarsLandscape = it }
-        )
-
-        PreferenceDivider()
-
-        PreferenceItem(
-            label = stringResource(R.string.move_toolbar_to_bottom),
-            supportingText = "Position the main navigation toolbar at the bottom of the screen for easier one-handed reach",
-            icon = Icons.Rounded.CallToAction,
-            switchState = prefs.moveToolbarToBottom,
-            onSwitchChange = { prefs.moveToolbarToBottom = it }
-        )
-
-        PreferenceDivider()
-
-        PreferenceItem(
-            label = stringResource(R.string.move_tabs_to_bottom),
-            supportingText = "Position the tab bar at the bottom of the screen above the navigation bar",
-            icon = Icons.Rounded.BorderBottom,
-            switchState = prefs.moveTabsToBottom,
-            onSwitchChange = { prefs.moveTabsToBottom = it }
-        )
-
-        PreferenceDivider()
-
-        PreferenceItem(
-            label = stringResource(R.string.enable_bottom_toolbar),
-            supportingText = stringResource(R.string.enable_bottom_toolbar_desc),
-            icon = Icons.Rounded.Dock,
-            switchState = prefs.enableBottomToolbar,
-            onSwitchChange = { prefs.enableBottomToolbar = it }
-        )
-
-        if (prefs.enableBottomToolbar) {
-            PreferenceDivider()
-
-            PreferenceItem(
-                label = stringResource(R.string.show_bottom_bar_labels),
-                supportingText = "Display text captions underneath icons in the persistent bottom toolbar",
-                icon = Icons.AutoMirrored.Rounded.Label,
-                switchState = prefs.showBottomBarLabels,
-                onSwitchChange = { prefs.showBottomBarLabels = it }
-            )
-        }
-
-        PreferenceDivider()
-
-        PreferenceItem(
-            label = stringResource(R.string.selection_ribbon_two_rows),
-            supportingText = stringResource(R.string.selection_ribbon_two_rows_desc),
-            icon = Icons.Rounded.ViewStream,
-            switchState = prefs.selectionRibbonTwoRows,
-            onSwitchChange = { prefs.selectionRibbonTwoRows = it }
-        )
-
-        PreferenceDivider()
-
-        PreferenceItem(
-            label = stringResource(R.string.customize_selection_ribbon),
-            supportingText = stringResource(R.string.customize_selection_ribbon_desc),
-            icon = Icons.Rounded.Tune,
-            onClick = { showSelectionRibbonSettingsDialog = true }
-        )
-        if (showSelectionRibbonSettingsDialog) {
-            SelectionRibbonSettingsDialog(onDismiss = { showSelectionRibbonSettingsDialog = false })
-        }
     }
 }

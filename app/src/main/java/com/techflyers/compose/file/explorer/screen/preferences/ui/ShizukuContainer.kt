@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -18,15 +19,14 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,13 +38,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.screen.main.tab.files.shizuku.ShizukuManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ShizukuContainer() {
     val context = LocalContext.current
@@ -119,7 +121,10 @@ fun ShizukuContainer() {
                 }
             },
             trailingContent = {
-                IconButton(onClick = { showInfoDialog = true }) {
+                IconButton(
+                    onClick = { showInfoDialog = true },
+                    shapes = IconButtonDefaults.shapes()
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Info,
                         contentDescription = "About Shizuku and Shevery",
@@ -166,15 +171,27 @@ fun ShizukuContainer() {
         if (searchQuery.isEmpty() || matchesPreferenceQuery(searchQuery, "Privileged access", "Android/data", "Shizuku", "Root")) {
             PreferenceDivider()
 
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .preferenceRowSurface()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Icon(
+                    imageVector = Icons.Rounded.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .padding(top = 1.dp)
+                        .size(18.dp)
+                )
                 Text(
-                    text = "ℹ️  Privileged access lets Prism browse restricted folders like /Android/data and /data/data that are normally hidden from file managers.",
+                    text = "Privileged access lets Prism browse restricted folders like /Android/data and /data/data that are normally hidden from file managers.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -184,11 +201,20 @@ fun ShizukuContainer() {
     if (showInfoDialog) {
         AlertDialog(
             onDismissRequest = { showInfoDialog = false },
+            shape = MaterialTheme.shapes.largeIncreased,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.AdminPanelSettings,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(32.dp)
+                )
+            },
             title = {
                 Text(
                     text = "Shizuku vs Shevery",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.headlineSmallEmphasized
                 )
             },
             text = {
@@ -201,46 +227,89 @@ fun ShizukuContainer() {
                 ) {
                     Text(
                         text = "Both Shizuku and Shevery allow Prism File Explorer to access restricted system folders (such as /Android/data and /Android/obb) on Android 11+ without rooting your device, using Wireless Debugging (ADB).",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                        )
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                text = "✦ Shevery (Recommended Fork)",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "A modern, actively maintained open-source fork of Shizuku with dynamic Material 3 design and streamlined wireless debugging setup.",
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)) {
+                        Surface(
+                            shape = segmentedCardShape(0, 2),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "Shevery",
+                                        style = MaterialTheme.typography.titleSmallEmphasized,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        shape = MaterialTheme.shapes.small
+                                    ) {
+                                        Text(
+                                            text = "Recommended",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "A modern, actively maintained open-source fork of Shizuku with dynamic Material 3 design and streamlined wireless debugging setup.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
                         }
-                    }
 
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        )
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                text = "✦ Shizuku (Official Standard)",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "The widely adopted, battle-tested original service available on Google Play and GitHub.",
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                        Surface(
+                            shape = segmentedCardShape(1, 2),
+                            color = MaterialTheme.colorScheme.surfaceContainer
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "Shizuku",
+                                        style = MaterialTheme.typography.titleSmallEmphasized,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        shape = MaterialTheme.shapes.small
+                                    ) {
+                                        Text(
+                                            text = "Official",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "The widely adopted, battle-tested original service available on Google Play and GitHub.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
 
@@ -252,17 +321,23 @@ fun ShizukuContainer() {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    showInfoDialog = false
-                    if (!ShizukuManager.isShizukuInstalled) {
-                        showDownloadDialog = true
-                    }
-                }) {
+                Button(
+                    onClick = {
+                        showInfoDialog = false
+                        if (!ShizukuManager.isShizukuInstalled) {
+                            showDownloadDialog = true
+                        }
+                    },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(if (!ShizukuManager.isShizukuInstalled) "Download" else "OK")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showInfoDialog = false }) {
+                TextButton(
+                    onClick = { showInfoDialog = false },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text("Close")
                 }
             }
@@ -273,110 +348,143 @@ fun ShizukuContainer() {
     if (showDownloadDialog) {
         AlertDialog(
             onDismissRequest = { showDownloadDialog = false },
+            shape = MaterialTheme.shapes.largeIncreased,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.PhoneAndroid,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(32.dp)
+                )
+            },
             title = {
                 Text(
                     text = "Download Privileged Manager",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    style = MaterialTheme.typography.headlineSmallEmphasized
                 )
             },
             text = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
                         text = "Choose which manager application you would like to download and install:",
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    OutlinedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            showDownloadDialog = false
-                            ShizukuManager.openSheveryReleases(context)
-                        }
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = "Shevery",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                SuggestionChip(
-                                    onClick = {},
-                                    label = { Text("Recommended", style = MaterialTheme.typography.labelSmall) }
-                                )
+                    Column(verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = segmentedCardShape(0, 2),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            onClick = {
+                                showDownloadDialog = false
+                                ShizukuManager.openSheveryReleases(context)
                             }
-                            Text(
-                                text = "Modern UI fork with active updates. Download official APK from GitHub Releases.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
-                            )
-                            Button(
-                                onClick = {
-                                    showDownloadDialog = false
-                                    ShizukuManager.openSheveryReleases(context)
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Download from GitHub")
-                            }
-                        }
-                    }
-
-                    OutlinedCard(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = "Shizuku",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                SuggestionChip(
-                                    onClick = {},
-                                    label = { Text("Original", style = MaterialTheme.typography.labelSmall) }
-                                )
-                            }
-                            Text(
-                                text = "The official, battle-tested standard service.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                FilledTonalButton(
-                                    onClick = {
-                                        showDownloadDialog = false
-                                        ShizukuManager.openShizukuPlayStore(context)
-                                    },
-                                    modifier = Modifier.weight(1f)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("Google Play")
+                                    Text(
+                                        text = "Shevery",
+                                        style = MaterialTheme.typography.titleMediumEmphasized,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        shape = MaterialTheme.shapes.small
+                                    ) {
+                                        Text(
+                                            text = "Recommended",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
                                 }
-                                OutlinedButton(
+                                Text(
+                                    text = "Modern UI fork with active updates. Download official APK from GitHub Releases.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
+                                )
+                                Button(
                                     onClick = {
                                         showDownloadDialog = false
-                                        ShizukuManager.openShizukuReleases(context)
+                                        ShizukuManager.openSheveryReleases(context)
                                     },
-                                    modifier = Modifier.weight(1f)
+                                    shapes = ButtonDefaults.shapes(),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("GitHub")
+                                    Text("Download from GitHub")
+                                }
+                            }
+                        }
+
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = segmentedCardShape(1, 2),
+                            color = MaterialTheme.colorScheme.surfaceContainer
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "Shizuku",
+                                        style = MaterialTheme.typography.titleMediumEmphasized,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        shape = MaterialTheme.shapes.small
+                                    ) {
+                                        Text(
+                                            text = "Original",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "The official, battle-tested standard service.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            showDownloadDialog = false
+                                            ShizukuManager.openShizukuPlayStore(context)
+                                        },
+                                        shapes = ButtonDefaults.shapes(),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Google Play")
+                                    }
+                                    FilledTonalButton(
+                                        onClick = {
+                                            showDownloadDialog = false
+                                            ShizukuManager.openShizukuReleases(context)
+                                        },
+                                        shapes = ButtonDefaults.shapes(),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("GitHub")
+                                    }
                                 }
                             }
                         }
@@ -385,7 +493,10 @@ fun ShizukuContainer() {
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { showDownloadDialog = false }) {
+                TextButton(
+                    onClick = { showDownloadDialog = false },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text("Cancel")
                 }
             }

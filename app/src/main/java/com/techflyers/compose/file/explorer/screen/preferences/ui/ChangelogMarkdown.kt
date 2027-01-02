@@ -317,26 +317,34 @@ private fun RenderMarkdownTable(
             }
         }
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
-        rows.forEach { (isHeader, cells) ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                cells.forEach { cell ->
-                    Text(
-                        text = rememberInlineAnnotated(cell, linkColor, codeBg),
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontWeight = if (isHeader) FontWeight.Bold else FontWeight.Normal
-                        ),
-                        color = bodyColor,
-                        modifier = Modifier.padding(vertical = 2.dp)
-                    )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            rows.forEach { (isHeader, cells) ->
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    cells.forEach { cell ->
+                        Text(
+                            text = rememberInlineAnnotated(cell, linkColor, codeBg),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontWeight = if (isHeader) FontWeight.Bold else FontWeight.Normal
+                            ),
+                            color = bodyColor,
+                            softWrap = false,
+                            modifier = Modifier.padding(vertical = 2.dp)
+                        )
+                    }
                 }
+                if (isHeader) HorizontalDivider()
             }
-            if (isHeader) HorizontalDivider()
         }
     }
 }

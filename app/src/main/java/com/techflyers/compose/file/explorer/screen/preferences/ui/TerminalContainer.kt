@@ -4,14 +4,17 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -23,11 +26,16 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,15 +48,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.techflyers.compose.file.explorer.App.Companion.globalClass
 import com.techflyers.compose.file.explorer.common.appJson
+import com.techflyers.compose.file.explorer.common.ui.BottomSheetDialog
+import com.techflyers.compose.file.explorer.common.ui.SegmentedGroupGap
+import com.techflyers.compose.file.explorer.common.ui.SheetTitle
+import com.techflyers.compose.file.explorer.common.ui.clipSegmented
+import com.techflyers.compose.file.explorer.common.ui.segmentedCardShape
 import com.techflyers.compose.file.explorer.R
 import com.techflyers.compose.file.explorer.screen.preferences.constant.TerminalAppPreference
 import com.techflyers.compose.file.explorer.screen.terminal.BuiltinTerminalBridge
 import com.techflyers.compose.file.explorer.screen.terminal.TerminalLauncher
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TerminalContainer() {
     val context = LocalContext.current
@@ -284,12 +300,26 @@ fun TerminalContainer() {
         var tempPackage by remember { mutableStateOf(prefs.customTerminalPackage) }
         AlertDialog(
             onDismissRequest = { showCustomPackageDialog = false },
-            title = { Text(stringResource(R.string.custom_terminal_package)) },
+            shape = MaterialTheme.shapes.largeIncreased,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.Apps,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.custom_terminal_package),
+                    style = MaterialTheme.typography.headlineSmallEmphasized
+                )
+            },
             text = {
                 Column {
                     Text(
                         text = stringResource(R.string.custom_terminal_package_desc),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -299,20 +329,27 @@ fun TerminalContainer() {
                         label = { Text("Package name") },
                         placeholder = { Text("e.g. com.termux") },
                         singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    prefs.customTerminalPackage = tempPackage.ifBlank { "com.termux" }
-                    showCustomPackageDialog = false
-                }) {
+                Button(
+                    onClick = {
+                        prefs.customTerminalPackage = tempPackage.ifBlank { "com.termux" }
+                        showCustomPackageDialog = false
+                    },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.save))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCustomPackageDialog = false }) {
+                TextButton(
+                    onClick = { showCustomPackageDialog = false },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.cancel))
                 }
             }
@@ -323,12 +360,26 @@ fun TerminalContainer() {
         var tempCommand by remember { mutableStateOf(prefs.customTerminalCommand) }
         AlertDialog(
             onDismissRequest = { showCustomCommandDialog = false },
-            title = { Text(stringResource(R.string.custom_terminal_command)) },
+            shape = MaterialTheme.shapes.largeIncreased,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.custom_terminal_command),
+                    style = MaterialTheme.typography.headlineSmallEmphasized
+                )
+            },
             text = {
                 Column {
                     Text(
                         text = stringResource(R.string.custom_terminal_command_desc),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -338,20 +389,27 @@ fun TerminalContainer() {
                         label = { Text("Command template") },
                         placeholder = { Text("cd {dir}") },
                         singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    prefs.customTerminalCommand = tempCommand.ifBlank { "cd {dir}" }
-                    showCustomCommandDialog = false
-                }) {
+                Button(
+                    onClick = {
+                        prefs.customTerminalCommand = tempCommand.ifBlank { "cd {dir}" }
+                        showCustomCommandDialog = false
+                    },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.save))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCustomCommandDialog = false }) {
+                TextButton(
+                    onClick = { showCustomCommandDialog = false },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.cancel))
                 }
             }
@@ -361,24 +419,44 @@ fun TerminalContainer() {
     if (showTermuxInfoDialog) {
         AlertDialog(
             onDismissRequest = { showTermuxInfoDialog = false },
-            icon = { Icon(Icons.Rounded.Terminal, contentDescription = null) },
-            title = { Text(stringResource(R.string.termux_integration)) },
+            shape = MaterialTheme.shapes.largeIncreased,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.Terminal,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.termux_integration),
+                    style = MaterialTheme.typography.headlineSmallEmphasized
+                )
+            },
             text = {
                 Text(
                     text = stringResource(R.string.termux_setup_info),
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showTermuxInfoDialog = false }) {
+                Button(
+                    onClick = { showTermuxInfoDialog = false },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(android.R.string.ok))
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    showTermuxInfoDialog = false
-                    TerminalLauncher.openAppSettings(context)
-                }) {
+                FilledTonalButton(
+                    onClick = {
+                        showTermuxInfoDialog = false
+                        TerminalLauncher.openAppSettings(context)
+                    },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.open_settings))
                 }
             }
@@ -394,18 +472,47 @@ fun TerminalContainer() {
     if (confirmUninstall) {
         AlertDialog(
             onDismissRequest = { confirmUninstall = false },
-            icon = { Icon(Icons.Rounded.Warning, contentDescription = null) },
-            title = { Text(stringResource(R.string.uninstall_terminal)) },
-            text = { Text(stringResource(R.string.uninstall_terminal_warning)) },
+            shape = MaterialTheme.shapes.largeIncreased,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = {
+                Text(
+                    text = stringResource(R.string.uninstall_terminal),
+                    style = MaterialTheme.typography.headlineSmallEmphasized
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.uninstall_terminal_warning),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmUninstall = false
-                    BuiltinTerminalBridge.uninstall(context)
-                    globalClass.showMsg(R.string.terminal_uninstalled)
-                }) { Text(stringResource(R.string.uninstall)) }
+                Button(
+                    onClick = {
+                        confirmUninstall = false
+                        BuiltinTerminalBridge.uninstall(context)
+                        globalClass.showMsg(R.string.terminal_uninstalled)
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) { Text(stringResource(R.string.uninstall)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmUninstall = false }) {
+                TextButton(
+                    onClick = { confirmUninstall = false },
+                    shapes = ButtonDefaults.shapes()
+                ) {
                     Text(stringResource(R.string.cancel))
                 }
             }
@@ -415,6 +522,7 @@ fun TerminalContainer() {
 
 private data class RunnerEntry(val ext: String, val command: String)
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CustomCodeRunnersDialog(onDismiss: () -> Unit) {
     val prefs = globalClass.preferencesManager
@@ -435,52 +543,96 @@ private fun CustomCodeRunnersDialog(onDismiss: () -> Unit) {
         prefs.customCodeRunners = appJson.encodeToString(map)
     }
 
-    AlertDialog(
+    BottomSheetDialog(
         onDismissRequest = {
             saveRunners()
             onDismiss()
-        },
-        title = { Text(stringResource(R.string.custom_code_runners)) },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "Use {file} for file path, {dir} for directory, {name} for filename without extension",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(12.dp))
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp)
+        ) {
+            SheetTitle(
+                text = stringResource(R.string.custom_code_runners),
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Use {file} for file path, {dir} for directory, {name} for filename without extension",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
 
-                if (runners.isEmpty()) {
+            if (runners.isEmpty()) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainer
+                ) {
                     Text(
                         text = stringResource(R.string.no_custom_runners),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)
                     )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.height(200.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(runners.toList(), key = { it.ext }) { entry ->
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(SegmentedGroupGap)
+                ) {
+                    itemsIndexed(runners.toList(), key = { _, it -> it.ext }) { index, entry ->
+                        val cardShape = segmentedCardShape(index, runners.size)
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clipSegmented(cardShape),
+                            shape = cardShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier.padding(end = 10.dp)
+                                ) {
                                     Text(
                                         text = ".${entry.ext}",
-                                        style = MaterialTheme.typography.titleSmall
-                                    )
-                                    Text(
-                                        text = entry.command,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                 }
-                                IconButton(onClick = {
-                                    runners.remove(entry)
-                                    saveRunners()
-                                }) {
+                                Text(
+                                    text = entry.command,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = {
+                                        runners.remove(entry)
+                                        saveRunners()
+                                    },
+                                    shapes = IconButtonDefaults.shapes()
+                                ) {
                                     Icon(
                                         Icons.Rounded.DeleteForever,
                                         contentDescription = stringResource(R.string.delete_runner),
@@ -491,15 +643,19 @@ private fun CustomCodeRunnersDialog(onDismiss: () -> Unit) {
                         }
                     }
                 }
+            }
 
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow
-                )
+            Spacer(modifier = Modifier.height(16.dp))
 
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.add_runner),
-                    style = MaterialTheme.typography.titleSmall
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
@@ -511,6 +667,7 @@ private fun CustomCodeRunnersDialog(onDismiss: () -> Unit) {
                         onValueChange = { newExt = it.replace(".", "").take(10) },
                         label = { Text(stringResource(R.string.extension_label)) },
                         singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.width(110.dp)
                     )
                     OutlinedTextField(
@@ -518,33 +675,52 @@ private fun CustomCodeRunnersDialog(onDismiss: () -> Unit) {
                         onValueChange = { newCmd = it },
                         label = { Text(stringResource(R.string.command_template_label)) },
                         singleLine = true,
+                        shape = MaterialTheme.shapes.medium,
                         modifier = Modifier.weight(1f)
                     )
                 }
-            }
-        },
-        confirmButton = {
-            Row {
-                if (newExt.isNotBlank() && newCmd.isNotBlank()) {
-                    TextButton(onClick = {
-                        val ext = newExt.lowercase().trim()
-                        runners.removeAll { it.ext == ext }
-                        runners.add(RunnerEntry(ext, newCmd.trim()))
-                        newExt = ""
-                        newCmd = ""
-                        saveRunners()
-                    }) { Text(stringResource(R.string.add_runner)) }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        shapes = ButtonDefaults.shapes()
+                    ) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                    if (newExt.isNotBlank() && newCmd.isNotBlank()) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        FilledTonalButton(
+                            onClick = {
+                                val ext = newExt.lowercase().trim()
+                                runners.removeAll { it.ext == ext }
+                                runners.add(RunnerEntry(ext, newCmd.trim()))
+                                newExt = ""
+                                newCmd = ""
+                                saveRunners()
+                            },
+                            shapes = ButtonDefaults.shapes()
+                        ) {
+                            Text(stringResource(R.string.add_runner))
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            saveRunners()
+                            onDismiss()
+                        },
+                        shapes = ButtonDefaults.shapes()
+                    ) {
+                        Text(stringResource(R.string.save))
+                    }
                 }
-                TextButton(onClick = {
-                    saveRunners()
-                    onDismiss()
-                }) { Text(stringResource(R.string.save)) }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
             }
         }
-    )
+    }
 }

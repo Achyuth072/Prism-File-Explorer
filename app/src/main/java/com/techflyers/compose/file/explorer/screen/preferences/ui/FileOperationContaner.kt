@@ -70,10 +70,43 @@ fun FileOperationContainer() {
         }
     }
 
-    Container(
+    val searchQuery = LocalPreferenceSearchQuery.current.trim()
+    val isSearching = searchQuery.isNotEmpty()
+    val inheritedMatch = LocalContainerSearchMatch.current
+    val fileOpsItemsMatch = matchesPreferenceQuery(
+        searchQuery,
+        "Auto-rename on file conflict",
+        "Auto sign merged APK bundle files",
+        "Disable Recycle Bin",
+        if (!preferences.disableRecycleBin) "Move to Recycle Bin" else null,
+        if (!preferences.disableRecycleBin) "Auto-empty Recycle Bin" else null,
+        if (!preferences.disableRecycleBin && preferences.autoEmptyRecycleBin) "Recycle Bin retention period" else null,
+        "Empty Recycle Bin",
+        "Clear temporary files",
+    )
+    val fileOpsTitleMatches = matchesPreferenceQuery(searchQuery, "File Operations")
+    val showFileOpsCard = !isSearching || inheritedMatch || fileOpsItemsMatch || fileOpsTitleMatches
+    val expandFileOpsCard = isSearching && !inheritedMatch && fileOpsTitleMatches && !fileOpsItemsMatch
+
+    val securityItemsMatch = matchesPreferenceQuery(
+        searchQuery,
+        "Encrypt locked folders",
+        "AES-256",
+        "Automatic encryption for large folders",
+        "100 MB",
+        "Reset Folder Locks",
+        "Reset Vault",
+        "decrypt",
+    )
+    val securityTitleMatches = matchesPreferenceQuery(searchQuery, "Folder Security & Encryption")
+    val showSecurityCard = !isSearching || inheritedMatch || securityItemsMatch || securityTitleMatches
+    val expandSecurityCard = isSearching && !inheritedMatch && securityTitleMatches && !securityItemsMatch
+
+    if (showFileOpsCard) Container(
         sectionId = "file_operation",
         title = stringResource(R.string.file_operation),
-        icon = Icons.Rounded.FolderSpecial
+        icon = Icons.Rounded.FolderSpecial,
+        expandSearchMatch = expandFileOpsCard,
     ) {
         PreferenceItem(
             label = "Auto-rename on file conflict",
@@ -269,11 +302,12 @@ fun FileOperationContainer() {
         )
     }
 
-    // Dedicated Folder Security & Encryption Category
-    Container(
-        sectionId = "file_security",
+    // Dedicated Folder Security & Encryption group within File Operations
+    if (showSecurityCard) Container(
+        sectionId = "file_operation",
         title = "Folder Security & Encryption",
-        icon = Icons.Rounded.Security
+        icon = Icons.Rounded.Security,
+        expandSearchMatch = expandSecurityCard,
     ) {
         PreferenceItem(
             label = "Encrypt locked folders",
