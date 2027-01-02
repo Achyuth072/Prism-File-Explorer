@@ -1321,7 +1321,7 @@ class MainActivityManager {
         onResult: (List<GithubRelease>) -> Unit
     ) {
         CoroutineScope(Dispatchers.IO).launch {
-            val url = "https://api.github.com/repos/techflyers/Prism-File-Explorer/releases"
+            val url = "https://api.github.com/repos/Achyuth072/Prism-File-Explorer/releases"
             var releases = emptyList<GithubRelease>()
 
             try {
