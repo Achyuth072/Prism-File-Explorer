@@ -23,3 +23,10 @@ perf_sandbox
 *.keystore
 # Local APK hand-off copies
 dist/
+
+# Local markdown issue tracker & agent docs
+.scratch/
+docs/agents/
+AGENTS.md
+GLOSSARY.md
+docs/adr/
